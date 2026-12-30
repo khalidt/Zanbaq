@@ -1,0 +1,12 @@
+/target/
+/dist/
+/pkg/
+/shots/
+/backups/
+*.bak
+*.orig
+*~
+.DS_Store
+Thumbs.db
+/scripts/
+/BENCHMARK.md

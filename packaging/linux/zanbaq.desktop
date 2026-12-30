@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Zanbaq
+GenericName=File Fingerprint
+Comment=The Visual Fingerprint of Digital Files
+Exec=zanbaq %F
+Icon=zanbaq
+Terminal=false
+Categories=Utility;Graphics;
+Keywords=hash;fingerprint;checksum;sha256;

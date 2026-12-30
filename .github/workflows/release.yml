@@ -1,0 +1,137 @@
+name: Release
+
+# Push a tag such as v1.29.0 (matching the version in Cargo.toml) to build
+# Zanbaq for macOS, Windows and Linux and publish a GitHub release.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    name: Build (${{ matrix.platform }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: macos
+            os: macos-14
+          - platform: linux
+            os: ubuntu-22.04
+          - platform: windows
+            os: windows-2022
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.platform == 'macos' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+
+      - name: Cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.platform }}
+
+      - name: Linux libraries
+        if: matrix.platform == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libx11-dev \
+            libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libgtk-3-dev
+
+      - name: Version
+        id: version
+        shell: bash
+        run: echo "number=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)" >> "$GITHUB_OUTPUT"
+
+      - name: Tests
+        run: cargo test --release --locked
+
+      - name: Build for macOS (universal)
+        if: matrix.platform == 'macos'
+        env:
+          MACOSX_DEPLOYMENT_TARGET: "11.0"
+        run: |
+          cargo build --release --locked --target aarch64-apple-darwin
+          cargo build --release --locked --target x86_64-apple-darwin
+          mkdir -p dist
+          lipo -create -output dist/zanbaq-macos-universal \
+            target/aarch64-apple-darwin/release/zanbaq \
+            target/x86_64-apple-darwin/release/zanbaq
+          codesign --force --sign - dist/zanbaq-macos-universal
+          bash packaging/macos/make-app.sh dist/zanbaq-macos-universal "${{ steps.version.outputs.number }}" dist
+
+      - name: Build for Linux
+        if: matrix.platform == 'linux'
+        run: |
+          cargo build --release --locked
+          v="${{ steps.version.outputs.number }}"
+          p="pkg/Zanbaq-$v-linux-x86_64"
+          mkdir -p dist "$p"
+          cp target/release/zanbaq dist/zanbaq-linux-x86_64
+          cp target/release/zanbaq packaging/linux/zanbaq.desktop packaging/linux/install.sh \
+            README.md CHANGELOG.md LICENSE "$p/"
+          cp assets/Zanbaq.png "$p/zanbaq.png"
+          chmod 755 "$p/zanbaq" "$p/install.sh"
+          tar -C pkg -czf "dist/Zanbaq-$v-linux-x86_64.tar.gz" "Zanbaq-$v-linux-x86_64"
+
+      - name: Build for Windows
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: |
+          cargo build --release --locked
+          $v = "${{ steps.version.outputs.number }}"
+          $p = "pkg/Zanbaq-$v-windows-x86_64"
+          New-Item -ItemType Directory -Force dist, $p | Out-Null
+          Copy-Item target/release/zanbaq.exe dist/zanbaq-windows-x86_64.exe
+          Copy-Item target/release/zanbaq.exe, README.md, CHANGELOG.md, LICENSE $p
+          Compress-Archive -Path $p -DestinationPath "dist/Zanbaq-$v-windows-x86_64.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-${{ matrix.platform }}
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    name: Publish
+    needs: build
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          pattern: dist-*
+          merge-multiple: true
+
+      - name: Checksums and release notes
+        id: notes
+        run: |
+          v=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          if [ "${GITHUB_REF_TYPE}" = "tag" ] && [ "${GITHUB_REF_NAME}" != "v$v" ]; then
+            echo "Tag ${GITHUB_REF_NAME} does not match version $v in Cargo.toml" >&2
+            exit 1
+          fi
+          echo "number=$v" >> "$GITHUB_OUTPUT"
+          (cd dist && sha256sum * > SHA256SUMS.txt)
+          awk -v head="## v$v" '/^## / { if (found) exit; if (index($0, head) == 1) { found = 1; next } } found' CHANGELOG.md > notes.md
+          printf '\n### Downloads\n\n- macOS (Apple silicon and Intel): Zanbaq-%s-macos-universal.zip\n- Windows (64-bit): Zanbaq-%s-windows-x86_64.zip\n- Linux (64-bit): Zanbaq-%s-linux-x86_64.tar.gz\n\nSHA256SUMS.txt lists the checksum of every file.\n' "$v" "$v" "$v" >> notes.md
+          cat notes.md
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.notes.outputs.number }}
+          name: Zanbaq v${{ steps.notes.outputs.number }}
+          body_path: notes.md
+          files: dist/*
+          fail_on_unmatched_files: true
