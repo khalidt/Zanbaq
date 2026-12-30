@@ -1,6 +1,6 @@
 [package]
 name = "zanbaq"
-version = "3.3.0"
+version = "3.3.1"
 authors = ["Khalid Alkhaldi"]
 edition = "2021"
 description = "Zanbaq - The Visual Fingerprint of Digital Files."
@@ -38,7 +38,8 @@ qrcode = { version = "0.15", default-features = false, features = ["std"] }
 miniz_oxide = "0.8"
 crc32fast = "1"
 zstd = { version = "0.13", features = ["zstdmt"] }
-xz2 = "0.1"
+# Built in, so the app never needs a compression library installed on the computer.
+xz2 = { version = "0.1", features = ["static"] }
 brotli = "8"
 # HTTPS for update checks: rustls with the ring provider (builds on every platform).
 ureq = { version = "3", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots", "json"] }
