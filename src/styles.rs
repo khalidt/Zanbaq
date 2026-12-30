@@ -26,6 +26,7 @@ use crate::styles6 as s6;
 use crate::styles7 as s7;
 use crate::styles8 as s8;
 use crate::styles9 as s9;
+use crate::styles10 as s10;
 use std::f32::consts::{PI, TAU};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
@@ -77,10 +78,11 @@ pub enum Style {
     LilyGold,
     LilyLine,
     LilyPoly,
+    LilyXray,
 }
 
 impl Style {
-    pub const ALL: [Style; 46] = [
+    pub const ALL: [Style; 47] = [
         Style::Classic,
         Style::Helix,
         Style::Mosaic,
@@ -127,6 +129,7 @@ impl Style {
         Style::LilyGold,
         Style::LilyLine,
         Style::LilyPoly,
+        Style::LilyXray,
     ];
 
     pub fn label(self) -> &'static str {
@@ -177,6 +180,7 @@ impl Style {
             Style::LilyGold => "Gold lily",
             Style::LilyLine => "Line lily",
             Style::LilyPoly => "Poly lily",
+            Style::LilyXray => "X-ray lily",
         }
     }
 
@@ -229,6 +233,7 @@ impl Style {
             Style::LilyGold => "lily-gold",
             Style::LilyLine => "lily-line",
             Style::LilyPoly => "lily-poly",
+            Style::LilyXray => "lily-xray",
         }
     }
 
@@ -280,6 +285,7 @@ impl Style {
             Style::LilyGold => "One to three lilies of dots dissolving into sparkles, in gold, other metals or colours from the hash; bigger dots are the 1 bits.",
             Style::LilyLine => "One to three lilies of fine nested outlines in coloured inks, framed by a dash for every bit of the hash; 5 to 9 petals from the item's size.",
             Style::LilyPoly => "A lily on its stem with buds and leaves, drawn as glassy surfaces and a low-poly mesh; every glowing point is a 1 bit of the hash.",
+            Style::LilyXray => "An open lily as if X-rayed: see-through petals with glowing edges, dark anthers and a fine vein for every bit of the hash (a full, bright vein for a 1).",
         }
     }
 
@@ -364,6 +370,7 @@ pub(crate) fn sample(style: Style, p: &Params, u: f32, v: f32, transparent: bool
         Style::LilyGold => s8::gold_lily(p, x, y),
         Style::LilyLine => s8::line_lily(p, x, y),
         Style::LilyPoly => s9::poly_lily(p, x, y),
+        Style::LilyXray => s10::xray_lily(p, x, y),
     };
     if transparent {
         (fg, a)
@@ -375,6 +382,9 @@ pub(crate) fn sample(style: Style, p: &Params, u: f32, v: f32, transparent: bool
 fn background(style: Style, p: &Params, x: f32, y: f32) -> [f32; 3] {
     if style == Style::LilyPoly {
         return s9::background(p, x, y);
+    }
+    if style == Style::LilyXray {
+        return s10::background(p, x, y);
     }
     if let Some(c) = s8::background(style, p, x, y)
         .or_else(|| s7::background(style, p, x, y))

@@ -1,6 +1,6 @@
 [package]
 name = "zanbaq"
-version = "4.0.0"
+version = "4.1.0"
 authors = ["Khalid Alkhaldi"]
 edition = "2021"
 description = "Zanbaq - Visualizing the DNA of the Digital World."

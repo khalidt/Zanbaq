@@ -1503,6 +1503,9 @@ impl DnaApp {
                 ui.add_space(8.0);
                 about_section(ui, "Updates");
                 self.update_section(ui);
+                if !has_release_notes() {
+                    return;
+                }
                 ui.add_space(8.0);
                 about_section(ui, "What's new in this version");
                 // The changelog holds the notes for the latest release only.
@@ -1527,6 +1530,11 @@ impl DnaApp {
             });
         self.show_about = open;
     }
+}
+
+/// Whether the changelog has notes for a release (it can be empty).
+pub(super) fn has_release_notes() -> bool {
+    include_str!("../../CHANGELOG.md").lines().any(|l| l.starts_with("## "))
 }
 
 /// For screenshots only: ZANBAQ_SHOW_MENU=open|saved opens that menu

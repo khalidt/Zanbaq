@@ -51,7 +51,7 @@ COMMANDS
   check SAVED [PATH] (also: verify)        read a saved Digitalprint; with PATH, check if it still matches
   compare PATH_A PATH_B                    are two items identical?
   algorithms (also: hashes)                list every hash type
-  styles                                   list the 46 visual styles
+  styles                                   list the 47 visual styles
   encode PATH... (also: dataprint, pack)   Dataprint: pack a whole file, folder or app into a picture
   decode PICTURE... (also: recover)        Dataprint: get the exact file, folder or app back
   config                                   show or change saved settings

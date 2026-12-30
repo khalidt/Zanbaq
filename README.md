@@ -51,7 +51,7 @@ Zanbaq runs on macOS, Windows and Linux, and everything happens on your computer
 
 | | |
 |---|---|
-| **Digitalprints** | 46 styles, from the Classic emblem to Gold lily, Line lily, Poly lily, Wave mesh, Dot bloom, Circuit, Mosaic, QR code and Digitalprint card. Every style spells out the full hash; shapes and colours come from the hash and the content. |
+| **Digitalprints** | 47 styles, from the Classic emblem to Gold lily, Line lily, Poly lily, X-ray lily, Wave mesh, Dot bloom, Circuit, Mosaic, QR code and Digitalprint card. Every style spells out the full hash; shapes and colours come from the hash and the content. |
 | **15 hash types** | SHA-256 (default), MD5, SHA-1, SHA-2, SHA-3, BLAKE2s, BLAKE2b and BLAKE3. Results match standard tools such as `shasum`. |
 | **Dataprint** | Pack a whole file, folder or app into a picture in one of 46 looks and recover it byte for byte. Folders and apps keep every file, folder, link and permission. |
 | **Deep Dataprint** | One picture that shows the Digitalprint and holds an item of any size. Large items can also be saved as a set of pictures. |
@@ -69,10 +69,10 @@ Zanbaq runs on macOS, Windows and Linux, and everything happens on your computer
   <img src="docs/media/screen-light.png" width="49%" alt="The welcome screen with recent items, light theme">
 </p>
 
-All 46 Digitalprint styles, drawn from the same file:
+All 47 Digitalprint styles, drawn from the same file:
 
 <p align="center">
-  <img src="docs/media/styles.png" width="880" alt="All 46 Digitalprint styles">
+  <img src="docs/media/styles.png" width="880" alt="All 47 Digitalprint styles">
 </p>
 
 ## Download
@@ -134,8 +134,6 @@ Zanbaq checks GitHub for a new version when it starts, at most once a day. When 
 
 On the command line, `zanbaq update` installs the latest version and `zanbaq update --check` only reports whether one is available. If Zanbaq is installed in a folder it cannot write to, download the new version from the Releases page.
 
-The latest release notes are in [CHANGELOG.md](CHANGELOG.md) and in the app under **About**.
-
 ## Privacy
 
 Files are read and pictures are made entirely on your computer. Nothing about your files is ever sent anywhere. The only network request is the update check, which asks GitHub for the latest release information.
@@ -153,7 +151,7 @@ zanbaq digitalprint PATH... [options]      save Digitalprint pictures (alias: fp
     -s SIZE                             256, 512, 1024, 2048, 4096, 8192, or 128 to 16384
     --small-file | --full-colour        up to 256 colours (default) or every colour
     -H HASH                             hash type
-    --style STYLE                       one of 46 styles (zanbaq styles lists them)
+    --style STYLE                       one of 47 styles (zanbaq styles lists them)
     --label name,hash,time,app | all | none
     -b original|black|gray|white|transparent
     --tone color|grayscale|bw

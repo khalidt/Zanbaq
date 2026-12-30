@@ -266,7 +266,8 @@ impl DnaApp {
         h.add_space(10.0);
         h.horizontal(|ui| {
             pill(ui, &format!("Version {VERSION}"), pal().accent_ink);
-            if ui
+            if super::panels::has_release_notes()
+                && ui
                 .add(egui::Label::new(RichText::new("What's new").size(12.5).color(pal().accent_2).underline()).sense(Sense::click()))
                 .clicked()
             {

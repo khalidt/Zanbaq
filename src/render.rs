@@ -102,6 +102,8 @@ pub(crate) struct Params {
     pub(crate) lily: std::sync::OnceLock<crate::styles8::LilyGeo>,
     /// Shapes for the Poly lily style.
     pub(crate) poly: std::sync::OnceLock<crate::styles9::PolyGeo>,
+    /// Shapes for the X-ray lily style.
+    pub(crate) xray: std::sync::OnceLock<crate::styles10::XrayGeo>,
     /// The item's size in bytes (the lilies' petal count comes from it).
     pub(crate) size: u64,
 }
@@ -109,6 +111,10 @@ pub(crate) struct Params {
 impl Params {
     pub(crate) fn geo(&self) -> &crate::styles7::Geo {
         &self.geo
+    }
+
+    pub(crate) fn xray(&self) -> &crate::styles10::XrayGeo {
+        self.xray.get_or_init(|| crate::styles10::geo(&self.bytes, self.bits.len().max(1)))
     }
 
     pub(crate) fn poly(&self) -> &crate::styles9::PolyGeo {
@@ -235,6 +241,7 @@ pub(crate) fn params(a: &Analysis) -> Params {
         geo,
         lily: std::sync::OnceLock::new(),
         poly: std::sync::OnceLock::new(),
+        xray: std::sync::OnceLock::new(),
         size: a.size,
     }
 }
