@@ -75,16 +75,9 @@ pub enum Style {
     DotBloom,
     LilyGold,
     LilyLine,
-    // Painted lily designs to choose from (not in the gallery yet).
-    LilyBouquet,
-    LilySatin,
-    LilyStar,
 }
 
 impl Style {
-    /// Painted lily designs to choose from; reachable by name, not shown in the gallery.
-    pub const LILIES: [Style; 3] = [Style::LilyBouquet, Style::LilySatin, Style::LilyStar];
-
     pub const ALL: [Style; 45] = [
         Style::Classic,
         Style::Helix,
@@ -180,9 +173,6 @@ impl Style {
             Style::DotBloom => "Dot bloom",
             Style::LilyGold => "Gold lily",
             Style::LilyLine => "Line lily",
-            Style::LilyBouquet => "Lily bouquet",
-            Style::LilySatin => "Satin lily",
-            Style::LilyStar => "Star lily",
         }
     }
 
@@ -234,9 +224,6 @@ impl Style {
             Style::DotBloom => "dot-bloom",
             Style::LilyGold => "lily-gold",
             Style::LilyLine => "lily-line",
-            Style::LilyBouquet => "lily-bouquet",
-            Style::LilySatin => "lily-satin",
-            Style::LilyStar => "lily-star",
         }
     }
 
@@ -286,9 +273,6 @@ impl Style {
             Style::BinaryShapes => "The hash as rows of 0s and 1s, with outlined squares, hexagons and bars for groups of bits.",
             Style::DotBloom => "A ruffled shell of dots around a dotted sphere; lobes from the hash, ruffles from the content.",
             Style::LilyGold => "One to three lilies of dots dissolving into sparkles, in gold, other metals or colours from the hash; bigger dots are the 1 bits.",
-            Style::LilyBouquet => "A bouquet of painted lilies with leaves and buds on a light page; dark speckles on the petals are the 1 bits of the hash.",
-            Style::LilySatin => "Satin-white lilies with a blush throat on black; dark speckles on the petals are the 1 bits of the hash.",
-            Style::LilyStar => "Deep pink star lilies with white edges on dark green; dark speckles on the petals are the 1 bits of the hash.",
             Style::LilyLine => "A lily drawn as fine nested outlines, framed by a dash for every bit of the hash.",
         }
     }
@@ -318,7 +302,7 @@ impl Style {
             "bloom" | "flower" => "dot-bloom",
             other => other,
         };
-        Style::ALL.iter().chain(Style::LILIES.iter()).copied().find(|x| x.id() == s)
+        Style::ALL.iter().copied().find(|x| x.id() == s)
     }
 }
 
@@ -373,9 +357,6 @@ pub(crate) fn sample(style: Style, p: &Params, u: f32, v: f32, transparent: bool
         Style::DotBloom => s7::dot_bloom(p, x, y),
         Style::LilyGold => s8::gold_lily(p, x, y),
         Style::LilyLine => s8::line_lily(p, x, y),
-        Style::LilyBouquet => s8::bouquet_lily(p, x, y),
-        Style::LilySatin => s8::satin_lily(p, x, y),
-        Style::LilyStar => s8::star_lily(p, x, y),
     };
     if transparent {
         (fg, a)

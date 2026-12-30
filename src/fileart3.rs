@@ -143,16 +143,29 @@ impl LPetal {
     }
 }
 
-/// Six petals: three long outer ones and three inner ones between them.
-fn lily_petals(sf: f64, outer: f64, inner: f64) -> Vec<LPetal> {
-    const BEND: [f64; 6] = [0.1, -0.08, 0.12, -0.1, 0.07, -0.12];
-    (0..6)
+/// How many petals a lily picture has (5 to 9): from its side, which grows
+/// with the file, so small and large files look different.
+fn lily_count(s: usize) -> usize {
+    5 + (s / 64) % 5
+}
+
+/// `n` petals; with an even count, long outer petals alternate with wider
+/// inner ones, like a real lily.
+fn lily_petals(sf: f64, outer: f64, inner: f64, n: usize) -> Vec<LPetal> {
+    const BEND: [f64; 9] = [0.1, -0.08, 0.12, -0.1, 0.07, -0.12, 0.09, -0.06, 0.11];
+    const VARY: [f64; 9] = [1.0, 0.95, 0.98, 0.93, 0.97, 0.94, 0.99, 0.96, 0.92];
+    // About (6 / n)^0.75, so more petals are slimmer.
+    const THIN: [f64; 5] = [1.147, 1.0, 0.891, 0.806, 0.738];
+    let alternate = n % 2 == 0;
+    let thin = THIN[n.clamp(5, 9) - 5];
+    (0..n)
         .map(|k| {
-            let ang = -PI / 2.0 + k as f64 * PI / 3.0;
-            let len = sf * if k % 2 == 0 { outer } else { inner };
-            let wid = len * if k % 2 == 0 { 0.2 } else { 0.24 };
+            let ang = -PI / 2.0 + k as f64 * TAU / n as f64;
+            let long = !alternate || k % 2 == 0;
+            let len = sf * if long { outer } else { inner } * if alternate { 1.0 } else { VARY[k] };
+            let wid = len * thin * if long { 0.2 } else { 0.24 };
             let (s, c) = (dsin(ang), dcos(ang));
-            let sa = ang + PI / 6.0;
+            let sa = ang + PI / n as f64;
             let sl = sf * (0.15 + 0.025 * (k % 3) as f64);
             LPetal { s, c, len, wid, bend: BEND[k], stamen: (sl * dcos(sa), sl * dsin(sa)) }
         })
@@ -518,14 +531,14 @@ impl Shape3 {
 
     fn build_gold(&mut self) {
         let sf = self.sf;
-        self.petals = lily_petals(sf, 0.42, 0.36);
+        self.petals = lily_petals(sf, 0.42, 0.36, lily_count(self.s));
         let sp = (sf / 110.0).max(5.0);
         self.gold_cell = sp * 2.0;
         self.gold_n = (sf / self.gold_cell) as usize + 2;
         self.gold_grid = vec![Vec::new(); self.gold_n * self.gold_n];
         let lim = sf * 0.5 - sp;
         // Dots along nested copies of each petal's outline, edge to midrib.
-        for k in 0..6 {
+        for k in 0..self.petals.len() {
             let pt = self.petals[k];
             let lines = ((pt.wid / sp) as usize).max(2);
             for li in 0..=lines {
@@ -625,7 +638,7 @@ impl Shape3 {
 
     fn build_line(&mut self) {
         let sf = self.sf;
-        self.petals = lily_petals(sf, 0.38, 0.33);
+        self.petals = lily_petals(sf, 0.38, 0.33, lily_count(self.s));
         self.gap = (sf / 64.0).max(6.0);
         self.hw = (sf * 0.0026).max(1.0);
         let n = (TAU * 0.455 * sf / self.gap) as usize;
@@ -655,7 +668,7 @@ impl Shape3 {
                 let along = dx * cx + dy * cy;
                 let across = -dx * cy + dy * cx;
                 if along >= r0 && along <= r1 && across.abs() <= self.gap * 0.26 {
-                    return Some((7, kk as u64));
+                    return Some((15, kk as u64));
                 }
             }
             return None;
@@ -697,12 +710,11 @@ impl Shape3 {
         if self.mode == Mode::BinaryShapes {
             BAND_BASE[(x * 4 / self.s).min(3)]
         } else if self.mode == Mode::LilyLine {
-            let half = self.sf * 0.5;
-            let (dx, dy) = (x as f64 + 0.5 - half, y as f64 + 0.5 - half);
-            if (dx * dx + dy * dy).sqrt() > self.sf * 0.42 {
-                32
-            } else {
-                0
+            // Each petal in one of three inks; the ring of dashes in a fourth.
+            match self.line_hit(x, y) {
+                Some((15, _)) => BAND_BASE[3],
+                Some((k, _)) => BAND_BASE[(k % 3) as usize],
+                None => 0,
             }
         } else {
             0
@@ -861,8 +873,10 @@ pub fn palette(mode: Mode, out: &mut [[u8; 3]]) {
             out[GHOST as usize] = [66, 52, 30];
         }
         Mode::LilyLine => {
-            ramp(out, 0, [52, 58, 140], [176, 92, 168]);
-            ramp(out, 32, [170, 84, 96], [84, 92, 184]);
+            ramp(out, 0, [46, 54, 140], [126, 116, 214]);
+            ramp(out, BAND_BASE[1] as usize, [150, 46, 92], [234, 124, 156]);
+            ramp(out, BAND_BASE[2] as usize, [24, 104, 116], [96, 192, 178]);
+            ramp(out, BAND_BASE[3] as usize, [170, 84, 96], [84, 92, 184]);
             out[BG as usize] = [248, 245, 239];
             out[BG2 as usize] = [244, 241, 235];
             out[DARK as usize] = [240, 237, 231];

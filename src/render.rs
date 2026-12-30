@@ -100,6 +100,8 @@ pub(crate) struct Params {
     pub(crate) geo: crate::styles7::Geo,
     /// Shapes for the lily styles.
     pub(crate) lily: std::sync::OnceLock<crate::styles8::LilyGeo>,
+    /// The item's size in bytes (the lilies' petal count comes from it).
+    pub(crate) size: u64,
 }
 
 impl Params {
@@ -108,7 +110,7 @@ impl Params {
     }
 
     pub(crate) fn lily(&self) -> &crate::styles8::LilyGeo {
-        self.lily.get_or_init(|| crate::styles8::geo(&self.bytes, &self.bits, &self.profile))
+        self.lily.get_or_init(|| crate::styles8::geo(&self.bytes, &self.bits, &self.profile, self.size))
     }
 }
 
@@ -226,6 +228,7 @@ pub(crate) fn params(a: &Analysis) -> Params {
         title: crate::label::text_mask("Zanbaq", 120.0),
         geo,
         lily: std::sync::OnceLock::new(),
+        size: a.size,
     }
 }
 
