@@ -1,6 +1,6 @@
 [package]
 name = "zanbaq"
-version = "3.3.1"
+version = "3.3.2"
 authors = ["Khalid Alkhaldi"]
 edition = "2021"
 description = "Zanbaq - The Visual Fingerprint of Digital Files."

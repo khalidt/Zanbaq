@@ -13,6 +13,7 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$program" "$app/Contents/MacOS/zanbaq"
 chmod 755 "$app/Contents/MacOS/zanbaq"
 cp "$root/assets/Zanbaq.icns" "$app/Contents/Resources/Zanbaq.icns"
+cp "$root/LICENSE" "$root/THIRD-PARTY-LICENSES.txt" "$app/Contents/Resources/"
 sed "s/@VERSION@/$version/g" "$here/Info.plist" > "$app/Contents/Info.plist"
 # A local (ad-hoc) signature so the app runs on Apple silicon.
 codesign --force --deep --sign - "$app"

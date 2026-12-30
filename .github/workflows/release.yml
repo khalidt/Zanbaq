@@ -78,7 +78,7 @@ jobs:
           mkdir -p dist "$p"
           cp target/release/zanbaq dist/zanbaq-linux-x86_64
           cp target/release/zanbaq packaging/linux/zanbaq.desktop packaging/linux/install.sh \
-            README.md CHANGELOG.md LICENSE "$p/"
+            README.md CHANGELOG.md LICENSE THIRD-PARTY-LICENSES.txt "$p/"
           cp assets/Zanbaq.png "$p/zanbaq.png"
           chmod 755 "$p/zanbaq" "$p/install.sh"
           tar -C pkg -czf "dist/Zanbaq-$v-linux-x86_64.tar.gz" "Zanbaq-$v-linux-x86_64"
@@ -92,7 +92,7 @@ jobs:
           $p = "pkg/Zanbaq-$v-windows-x86_64"
           New-Item -ItemType Directory -Force dist, $p | Out-Null
           Copy-Item target/release/zanbaq.exe dist/zanbaq-windows-x86_64.exe
-          Copy-Item target/release/zanbaq.exe, README.md, CHANGELOG.md, LICENSE $p
+          Copy-Item target/release/zanbaq.exe, README.md, CHANGELOG.md, LICENSE, THIRD-PARTY-LICENSES.txt $p
           Compress-Archive -Path $p -DestinationPath "dist/Zanbaq-$v-windows-x86_64.zip"
 
       - uses: actions/upload-artifact@v4

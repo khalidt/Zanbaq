@@ -218,3 +218,5 @@ Copyright (C) 2026 Khalid Alkhaldi.
 Zanbaq is source-available under the [PolyForm Noncommercial License 1.0.0](LICENSE). You may use, study, change and share it for any noncommercial purpose, such as personal use, research, education, and use by charities and public institutions. **Commercial use is prohibited.** For commercial licensing, contact k.t.alkhaldi@gmail.com.
 
 Zanbaq is provided as is, without any warranty.
+
+Zanbaq is built with open-source libraries, each under its own permissive license (MIT, Apache 2.0, BSD and similar). Their names, licenses and copyright notices are listed in [THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt), which is also included in every download.

@@ -1466,6 +1466,10 @@ impl DnaApp {
                         ui.ctx().open_url(egui::OpenUrl::new_tab("https://github.com/khalidt/Zanbaq/blob/main/LICENSE"));
                     }
                     ui.label(RichText::new("·").color(pal().muted));
+                    if ui.link(RichText::new("Third-party licenses").size(12.5)).clicked() {
+                        ui.ctx().open_url(egui::OpenUrl::new_tab("https://github.com/khalidt/Zanbaq/blob/main/THIRD-PARTY-LICENSES.txt"));
+                    }
+                    ui.label(RichText::new("·").color(pal().muted));
                     if ui.link(RichText::new("Source code").size(12.5)).clicked() {
                         ui.ctx().open_url(egui::OpenUrl::new_tab("https://github.com/khalidt/Zanbaq"));
                     }
