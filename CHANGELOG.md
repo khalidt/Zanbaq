@@ -2,11 +2,11 @@
 
 Release notes for the latest version of Zanbaq. Notes for earlier versions are on the [Releases page](https://github.com/khalidt/Zanbaq/releases).
 
-## v3.1.0
+## v3.2.0
 
 ### Highlights
-- A new Zanbaq icon: a golden lily of dots dissolving into sparkles, on the app, the window and the About box.
-- The About box is shorter: name, version, license, updates and what is new.
-- The "How to read a fingerprint" section is gone from the main view.
-- Buttons keep the same size when you hover over them, so the comparison and check views no longer shift when you point at **Back**.
-- Four lily designs to try from the command line: `zanbaq fp FILE --style lily-gold`, `lily-tiger`, `lily-water` or `lily-line`.
+- Two new fingerprint styles, now 45 in all:
+  - **Gold lily:** one to three lilies of dots that dissolve into sparkles. The number of lilies and their colours (gold, rose gold, platinum, copper, champagne, turquoise, orchid or pink) come from the hash.
+  - **Line lily:** a lily of fine nested outlines inside a ring of dashes.
+- Two new File DNA looks, now 46 in all: **Gold lily** and **Line lily**. Every dot, line and dash holds part of the file, and the file is recovered byte for byte.
+- Three painted lily designs to try from the command line: `zanbaq fp FILE --style lily-bouquet`, `lily-satin` or `lily-star`.

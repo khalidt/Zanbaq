@@ -99,7 +99,7 @@ pub(crate) struct Params {
     /// Shapes for the geometry styles, worked out once per picture.
     pub(crate) geo: crate::styles7::Geo,
     /// Shapes for the lily styles.
-    pub(crate) lily: crate::styles8::LilyGeo,
+    pub(crate) lily: std::sync::OnceLock<crate::styles8::LilyGeo>,
 }
 
 impl Params {
@@ -108,7 +108,7 @@ impl Params {
     }
 
     pub(crate) fn lily(&self) -> &crate::styles8::LilyGeo {
-        &self.lily
+        self.lily.get_or_init(|| crate::styles8::geo(&self.bytes, &self.bits, &self.profile))
     }
 }
 
@@ -199,7 +199,6 @@ pub(crate) fn params(a: &Analysis) -> Params {
     let mut profile = a.profile.clone();
     profile.resize(PROFILE_LEN, 0.0);
     let geo = crate::styles7::geo(&a.digest, &bits, &profile);
-    let lily = crate::styles8::geo(&a.digest, &bits, &profile);
     let mut histogram = a.histogram.clone();
     histogram.resize(256, 0.0);
 
@@ -226,7 +225,7 @@ pub(crate) fn params(a: &Analysis) -> Params {
         qr_width: qr.as_ref().map(|q| q.width()).unwrap_or(0),
         title: crate::label::text_mask("Zanbaq", 120.0),
         geo,
-        lily,
+        lily: std::sync::OnceLock::new(),
     }
 }
 

@@ -11,7 +11,7 @@
 // Commercial use is prohibited.
 
 //! File DNA art shapes after the geometry styles: Wave mesh, Binary shapes
-//! and Dot bloom.
+//! and Dot bloom, and the two lilies: Gold lily and Line lily.
 //!
 //! Same scheme as `fileart2` (whose `Ctx` hands these shapes over to
 //! `Shape3`): the packed file is cut into 4-bit pieces placed on the shape's
@@ -45,7 +45,7 @@ const TINT_SOFT: u8 = 84;
 const SPHERE: u8 = 88;
 
 pub fn is_mine(mode: Mode) -> bool {
-    matches!(mode, Mode::WaveMesh | Mode::BinaryShapes | Mode::DotBloom)
+    matches!(mode, Mode::WaveMesh | Mode::BinaryShapes | Mode::DotBloom | Mode::LilyGold | Mode::LilyLine)
 }
 
 pub fn info(mode: Mode) -> Option<(&'static str, &'static str, &'static str)> {
@@ -53,6 +53,8 @@ pub fn info(mode: Mode) -> Option<(&'static str, &'static str, &'static str)> {
         Mode::WaveMesh => ("Wave mesh", "wave-mesh", "A ribbon of wavy lines on deep navy: the file runs along smooth curves, tight and bright in the middle, wide apart outside."),
         Mode::BinaryShapes => ("Binary shapes", "binary-shapes", "Rows of outlined 0s, 1s, squares, hexagons and bars on a light page: the file fills their strokes in orange, pink, violet and blue."),
         Mode::DotBloom => ("Dot bloom", "dot-bloom", "A ruffled shell of dots around a dotted sphere: every dot of the shell holds a piece of the file."),
+        Mode::LilyGold => ("Gold lily", "lily-gold", "A lily of gold dots dissolving into sparkles: every dot holds a piece of the file."),
+        Mode::LilyLine => ("Line lily", "lily-line", "A lily of fine nested outlines on paper inside a ring of dashes: the file runs along every line and dash."),
         _ => return None,
     })
 }
@@ -82,6 +84,87 @@ pub(crate) struct Shape3 {
     rings: usize,
     /// Dot bloom: every dot's centre (from the picture centre), ring by ring.
     dots: Vec<Vec<(f64, f64)>>,
+    /// Lilies: the six petals.
+    petals: Vec<LPetal>,
+    /// Gold lily: every dot (x, y from the centre, radius), in data order,
+    /// and a bucket grid to find them.
+    gold: Vec<(f64, f64, f64)>,
+    gold_grid: Vec<Vec<u32>>,
+    gold_cell: f64,
+    gold_n: usize,
+    /// Line lily: line spacing and half width; the dash ring as (direction
+    /// x, direction y, inner and outer radius).
+    gap: f64,
+    hw: f64,
+    dashes: Vec<(f64, f64, f64, f64)>,
+}
+
+/// A lily petal around the picture centre (all in pixels).
+#[derive(Clone, Copy)]
+struct LPetal {
+    s: f64,
+    c: f64,
+    len: f64,
+    wid: f64,
+    bend: f64,
+    /// Where its stamen ends.
+    stamen: (f64, f64),
+}
+
+impl LPetal {
+    /// Along (0 at the centre, 1 at the tip) and across, in pixels.
+    fn local(&self, dx: f64, dy: f64) -> (f64, f64) {
+        let a = dx * self.c + dy * self.s;
+        let b = -dx * self.s + dy * self.c;
+        let u = a / self.len;
+        (u, b - self.bend * u * u * self.len)
+    }
+
+    fn half(&self, u: f64) -> f64 {
+        if u <= 0.0 || u >= 1.0 {
+            return 0.0;
+        }
+        self.wid * 2.1 * u.sqrt() * (1.0 - u) * (1.0 + 0.6 * u)
+    }
+
+    fn point(&self, u: f64, across: f64) -> (f64, f64) {
+        let b = across * self.half(u) + self.bend * u * u * self.len;
+        let a = u * self.len;
+        (a * self.c - b * self.s, a * self.s + b * self.c)
+    }
+
+    /// Inside: how far in from the edge (negative outside).
+    fn depth(&self, dx: f64, dy: f64) -> Option<(f64, f64, f64)> {
+        let (u, v) = self.local(dx, dy);
+        if u <= 0.0 || u >= 1.0 {
+            return None;
+        }
+        Some((self.half(u) - v.abs(), u, v))
+    }
+}
+
+/// Six petals: three long outer ones and three inner ones between them.
+fn lily_petals(sf: f64, outer: f64, inner: f64) -> Vec<LPetal> {
+    const BEND: [f64; 6] = [0.1, -0.08, 0.12, -0.1, 0.07, -0.12];
+    (0..6)
+        .map(|k| {
+            let ang = -PI / 2.0 + k as f64 * PI / 3.0;
+            let len = sf * if k % 2 == 0 { outer } else { inner };
+            let wid = len * if k % 2 == 0 { 0.2 } else { 0.24 };
+            let (s, c) = (dsin(ang), dcos(ang));
+            let sa = ang + PI / 6.0;
+            let sl = sf * (0.15 + 0.025 * (k % 3) as f64);
+            LPetal { s, c, len, wid, bend: BEND[k], stamen: (sl * dcos(sa), sl * dsin(sa)) }
+        })
+        .collect()
+}
+
+fn seg_dist(px: f64, py: f64, bx: f64, by: f64) -> f64 {
+    // Distance from (px, py) to the segment from the centre to (bx, by).
+    let l2 = bx * bx + by * by;
+    let t = if l2 > 0.0 { ((px * bx + py * by) / l2).clamp(0.0, 1.0) } else { 0.0 };
+    let (ex, ey) = (px - t * bx, py - t * by);
+    (ex * ex + ey * ey).sqrt()
 }
 
 #[derive(Clone, Copy)]
@@ -187,10 +270,30 @@ impl Shape3 {
             return None;
         }
         let sf = s as f64;
-        let mut sh = Shape3 { mode, s, sf, col_start: Vec::new(), spans: Vec::new(), rows: Vec::new(), unit: 1.0, rings: 0, dots: Vec::new() };
+        let mut sh = Shape3 {
+            mode,
+            s,
+            sf,
+            col_start: Vec::new(),
+            spans: Vec::new(),
+            rows: Vec::new(),
+            unit: 1.0,
+            rings: 0,
+            dots: Vec::new(),
+            petals: Vec::new(),
+            gold: Vec::new(),
+            gold_grid: Vec::new(),
+            gold_cell: 1.0,
+            gold_n: 1,
+            gap: 1.0,
+            hw: 1.0,
+            dashes: Vec::new(),
+        };
         match mode {
             Mode::WaveMesh => sh.build_waves(dashed),
             Mode::BinaryShapes => sh.build_rows(),
+            Mode::LilyGold => sh.build_gold(),
+            Mode::LilyLine => sh.build_line(),
             _ => {
                 let gap = bloom_spacing(sf);
                 sh.rings = ((sf * 0.4 * (1.0 - S_IN) / gap) as usize).max(6);
@@ -411,12 +514,177 @@ impl Shape3 {
         })
     }
 
+    // ---------------------------------------------------------------- lilies
+
+    fn build_gold(&mut self) {
+        let sf = self.sf;
+        self.petals = lily_petals(sf, 0.42, 0.36);
+        let sp = (sf / 110.0).max(5.0);
+        self.gold_cell = sp * 2.0;
+        self.gold_n = (sf / self.gold_cell) as usize + 2;
+        self.gold_grid = vec![Vec::new(); self.gold_n * self.gold_n];
+        let lim = sf * 0.5 - sp;
+        // Dots along nested copies of each petal's outline, edge to midrib.
+        for k in 0..6 {
+            let pt = self.petals[k];
+            let lines = ((pt.wid / sp) as usize).max(2);
+            for li in 0..=lines {
+                let across = 1.0 - li as f64 / lines as f64;
+                for side in [-1.0f64, 1.0] {
+                    if li == lines && side > 0.0 {
+                        continue;
+                    }
+                    let du = 0.1 / pt.len;
+                    let mut u = 0.06;
+                    let mut last = pt.point(u, side * across);
+                    loop {
+                        let mut nu = u + du;
+                        let mut q = pt.point(nu, side * across);
+                        while nu < 0.985 && ((q.0 - last.0) * (q.0 - last.0) + (q.1 - last.1) * (q.1 - last.1)).sqrt() < sp {
+                            nu += du;
+                            q = pt.point(nu, side * across);
+                        }
+                        if nu >= 0.985 {
+                            break;
+                        }
+                        let r = sp * 0.36 * (1.0 - 0.3 * nu);
+                        self.add_gold(q.0, q.1, r, sp * 0.92, lim);
+                        last = q;
+                        u = nu;
+                    }
+                }
+            }
+        }
+        // Sparkles drift away to the lower right, thinning out.
+        let mut seed = 0x11_1E5u64;
+        let mut unit = move || {
+            seed = seed.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);
+            (seed >> 11) as f64 / (1u64 << 53) as f64
+        };
+        let n = ((sf / sp) * (sf / sp) * 0.07) as usize;
+        for i in 0..n {
+            let t = (i as f64 + unit()) / n as f64;
+            let dist = sf * (0.24 + 0.27 * t.sqrt());
+            let spread = 0.12 + 0.42 * t;
+            let ang = 0.75 + (unit() * 2.0 - 1.0) * spread;
+            let (x, y) = (dist * dcos(ang), dist * dsin(ang));
+            let r = sp * (0.22 + 0.14 * unit()) * (1.0 - 0.3 * t);
+            self.add_gold(x, y, r, r * 2.0 + sp * 0.35, lim);
+        }
+    }
+
+    fn gold_cell_of(&self, x: f64, y: f64) -> Option<usize> {
+        let half = self.sf * 0.5;
+        let gx = ((x + half) / self.gold_cell).floor();
+        let gy = ((y + half) / self.gold_cell).floor();
+        if gx < 0.0 || gy < 0.0 || gx >= self.gold_n as f64 || gy >= self.gold_n as f64 {
+            return None;
+        }
+        Some(gy as usize * self.gold_n + gx as usize)
+    }
+
+    /// The dots in the 3 x 3 cells around a point.
+    fn gold_near(&self, x: f64, y: f64) -> impl Iterator<Item = u32> + '_ {
+        let half = self.sf * 0.5;
+        let gx = ((x + half) / self.gold_cell).floor() as i64;
+        let gy = ((y + half) / self.gold_cell).floor() as i64;
+        let n = self.gold_n as i64;
+        (-1..=1).flat_map(move |oy| (-1..=1).map(move |ox| (gx + ox, gy + oy))).filter(move |&(cx, cy)| cx >= 0 && cy >= 0 && cx < n && cy < n).flat_map(move |(cx, cy)| self.gold_grid[(cy * n + cx) as usize].iter().copied())
+    }
+
+    /// Add a dot unless it would come closer than `gap` to another one.
+    fn add_gold(&mut self, x: f64, y: f64, r: f64, gap: f64, lim: f64) {
+        if x.abs() > lim || y.abs() > lim || r < 0.75 {
+            return;
+        }
+        let crowded = self.gold_near(x, y).any(|j| {
+            let (ox, oy, or) = self.gold[j as usize];
+            let d = ((ox - x) * (ox - x) + (oy - y) * (oy - y)).sqrt();
+            d < gap.max(r + or + 1.0)
+        });
+        if crowded {
+            return;
+        }
+        if let Some(c) = self.gold_cell_of(x, y) {
+            self.gold_grid[c].push(self.gold.len() as u32);
+            self.gold.push((x, y, r));
+        }
+    }
+
+    /// Gold lily: the dot a pixel belongs to.
+    fn gold_dot(&self, x: usize, y: usize) -> Option<usize> {
+        let half = self.sf * 0.5;
+        let (dx, dy) = (x as f64 + 0.5 - half, y as f64 + 0.5 - half);
+        self.gold_near(dx, dy)
+            .find(|&j| {
+                let (ox, oy, r) = self.gold[j as usize];
+                (dx - ox) * (dx - ox) + (dy - oy) * (dy - oy) <= r * r
+            })
+            .map(|j| j as usize)
+    }
+
+    fn build_line(&mut self) {
+        let sf = self.sf;
+        self.petals = lily_petals(sf, 0.38, 0.33);
+        self.gap = (sf / 64.0).max(6.0);
+        self.hw = (sf * 0.0026).max(1.0);
+        let n = (TAU * 0.455 * sf / self.gap) as usize;
+        let (r0, short, long) = (sf * 0.43, sf * 0.035, sf * 0.055);
+        self.dashes = (0..n)
+            .map(|k| {
+                let th = k as f64 / n as f64 * TAU - PI / 2.0;
+                let len = if (k * 7919 + k / 3) % 3 == 0 { long } else { short };
+                (dcos(th), dsin(th), r0, r0 + len)
+            })
+            .collect();
+    }
+
+    /// Line lily: (group, index) of the line or dash a pixel is on.
+    fn line_hit(&self, x: usize, y: usize) -> Option<(u64, u64)> {
+        let half = self.sf * 0.5;
+        let (dx, dy) = (x as f64 + 0.5 - half, y as f64 + 0.5 - half);
+        let r = (dx * dx + dy * dy).sqrt();
+        let n = self.dashes.len();
+        if n > 0 && r > self.sf * 0.42 {
+            // A rough angle picks candidates; the choice is exact.
+            let kf = fract((dy.atan2(dx) + PI / 2.0) / TAU) * n as f64;
+            let k0 = kf.floor() as i64;
+            for k in (k0 - 1)..=(k0 + 1) {
+                let kk = k.rem_euclid(n as i64) as usize;
+                let (cx, cy, r0, r1) = self.dashes[kk];
+                let along = dx * cx + dy * cy;
+                let across = -dx * cy + dy * cx;
+                if along >= r0 && along <= r1 && across.abs() <= self.gap * 0.26 {
+                    return Some((7, kk as u64));
+                }
+            }
+            return None;
+        }
+        let (gap, hw) = (self.gap, self.hw);
+        for (k, pt) in self.petals.iter().enumerate() {
+            let Some((depth, u, v)) = pt.depth(dx, dy) else { continue };
+            if depth < 0.0 {
+                continue;
+            }
+            if v.abs() <= hw && u > 0.06 && u < 0.93 {
+                return Some((k as u64, 0));
+            }
+            let j = ((depth - hw) / gap).round();
+            if j >= 0.0 && (depth - hw - j * gap).abs() <= hw {
+                return Some((k as u64, j as u64 + 1));
+            }
+        }
+        None
+    }
+
     pub fn slot(&self, x: usize, y: usize) -> Option<u64> {
         let s = self.s;
         let p = (y * s + x) as u64;
         match self.mode {
             Mode::WaveMesh => self.wave_span(x, y).map(|_| (x as u64) << 32 | y as u64),
             Mode::BinaryShapes => self.shape_hit(x, y).map(|(r, j, _)| (r as u64) << 52 | (j as u64) << 40 | p),
+            Mode::LilyGold => self.gold_dot(x, y).map(|j| (j as u64) << 28 | p),
+            Mode::LilyLine => self.line_hit(x, y).map(|(g, j)| g << 52 | j << 36 | p),
             _ => {
                 let (j, k, d, dr) = self.bloom_dot(x, y)?;
                 (d <= dr).then_some((j as u64) << 48 | (k as u64) << 28 | p)
@@ -425,9 +693,17 @@ impl Shape3 {
     }
 
     /// Palette offset of a data pixel.
-    pub fn base(&self, x: usize, _y: usize) -> u8 {
+    pub fn base(&self, x: usize, y: usize) -> u8 {
         if self.mode == Mode::BinaryShapes {
             BAND_BASE[(x * 4 / self.s).min(3)]
+        } else if self.mode == Mode::LilyLine {
+            let half = self.sf * 0.5;
+            let (dx, dy) = (x as f64 + 0.5 - half, y as f64 + 0.5 - half);
+            if (dx * dx + dy * dy).sqrt() > self.sf * 0.42 {
+                32
+            } else {
+                0
+            }
         } else {
             0
         }
@@ -446,6 +722,33 @@ impl Shape3 {
                 if r < 0.3 {
                     BG
                 } else if r < 0.55 {
+                    BG2
+                } else {
+                    DARK
+                }
+            }
+            Mode::LilyGold | Mode::LilyLine => {
+                if unused {
+                    return GHOST;
+                }
+                // Stamens: thin lines with a round anther at the end.
+                let w = (sf * 0.0016).max(0.7);
+                for pt in &self.petals {
+                    let (ex, ey) = pt.stamen;
+                    let da = ((dx - ex) * (dx - ex) + (dy - ey) * (dy - ey)).sqrt();
+                    if da <= (sf * 0.009).max(2.0) {
+                        return LINE2;
+                    }
+                    if seg_dist(dx, dy, ex, ey) <= w {
+                        return LINE;
+                    }
+                }
+                if self.mode == Mode::LilyGold && self.petals.iter().any(|pt| pt.depth(dx, dy).is_some_and(|d| d.0 > 0.0)) {
+                    return GLOW_A;
+                }
+                if r < 0.3 {
+                    BG
+                } else if r < 0.5 {
                     BG2
                 } else {
                     DARK
@@ -546,6 +849,26 @@ pub fn palette(mode: Mode, out: &mut [[u8; 3]]) {
                 out[(SPHERE + k) as usize] = mix(deep, lit, k as f32 / 3.0);
             }
             out[(SPHERE + 4) as usize] = [190, 180, 250];
+        }
+        Mode::LilyGold => {
+            ramp(out, 0, [118, 76, 30], [255, 238, 178]);
+            out[BG as usize] = [24, 18, 11];
+            out[BG2 as usize] = [20, 15, 10];
+            out[DARK as usize] = [16, 12, 8];
+            out[GLOW_A as usize] = [36, 27, 14];
+            out[LINE as usize] = [160, 116, 52];
+            out[LINE2 as usize] = [236, 196, 116];
+            out[GHOST as usize] = [66, 52, 30];
+        }
+        Mode::LilyLine => {
+            ramp(out, 0, [52, 58, 140], [176, 92, 168]);
+            ramp(out, 32, [170, 84, 96], [84, 92, 184]);
+            out[BG as usize] = [248, 245, 239];
+            out[BG2 as usize] = [244, 241, 235];
+            out[DARK as usize] = [240, 237, 231];
+            out[LINE as usize] = [184, 136, 76];
+            out[LINE2 as usize] = [160, 108, 54];
+            out[GHOST as usize] = [222, 218, 228];
         }
         _ => {}
     }

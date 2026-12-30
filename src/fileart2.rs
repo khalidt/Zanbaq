@@ -44,7 +44,7 @@ const TAU: f64 = std::f64::consts::TAU;
 const SPIKES: usize = 72;
 const SQRT3: f64 = 1.732_050_807_568_877_2;
 
-pub const MODES: [Mode; 24] = [
+pub const MODES: [Mode; 26] = [
     Mode::Circuit,
     Mode::Chip,
     Mode::Scope,
@@ -69,6 +69,8 @@ pub const MODES: [Mode; 24] = [
     Mode::WaveMesh,
     Mode::BinaryShapes,
     Mode::DotBloom,
+    Mode::LilyGold,
+    Mode::LilyLine,
 ];
 
 pub fn is_mine(mode: Mode) -> bool {
@@ -1562,6 +1564,8 @@ fn side_for(mode: Mode, symbols: usize) -> usize {
         Mode::Scope => 0.16,
         Mode::WaveMesh | Mode::BinaryShapes => 0.1,
         Mode::DotBloom => 0.2,
+        Mode::LilyGold => 0.12,
+        Mode::LilyLine => 0.1,
         Mode::Burst | Mode::Tunnel => 0.24,
         Mode::Circuit | Mode::Terminal | Mode::Skyline | Mode::Waveform => 0.3,
         Mode::Mosaic | Mode::Radar | Mode::Topography => 0.55,

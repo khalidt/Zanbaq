@@ -73,18 +73,19 @@ pub enum Style {
     WaveMesh,
     BinaryShapes,
     DotBloom,
-    // Lily designs to choose from (not in the gallery yet).
     LilyGold,
-    LilyTiger,
-    LilyWater,
     LilyLine,
+    // Painted lily designs to choose from (not in the gallery yet).
+    LilyBouquet,
+    LilySatin,
+    LilyStar,
 }
 
 impl Style {
-    /// Lily designs to choose from; reachable by name, not shown in the gallery.
-    pub const LILIES: [Style; 4] = [Style::LilyGold, Style::LilyTiger, Style::LilyWater, Style::LilyLine];
+    /// Painted lily designs to choose from; reachable by name, not shown in the gallery.
+    pub const LILIES: [Style; 3] = [Style::LilyBouquet, Style::LilySatin, Style::LilyStar];
 
-    pub const ALL: [Style; 43] = [
+    pub const ALL: [Style; 45] = [
         Style::Classic,
         Style::Helix,
         Style::Mosaic,
@@ -128,6 +129,8 @@ impl Style {
         Style::WaveMesh,
         Style::BinaryShapes,
         Style::DotBloom,
+        Style::LilyGold,
+        Style::LilyLine,
     ];
 
     pub fn label(self) -> &'static str {
@@ -176,9 +179,10 @@ impl Style {
             Style::BinaryShapes => "Binary shapes",
             Style::DotBloom => "Dot bloom",
             Style::LilyGold => "Gold lily",
-            Style::LilyTiger => "Tiger lily",
-            Style::LilyWater => "Water lily",
             Style::LilyLine => "Line lily",
+            Style::LilyBouquet => "Lily bouquet",
+            Style::LilySatin => "Satin lily",
+            Style::LilyStar => "Star lily",
         }
     }
 
@@ -229,9 +233,10 @@ impl Style {
             Style::BinaryShapes => "binary-shapes",
             Style::DotBloom => "dot-bloom",
             Style::LilyGold => "lily-gold",
-            Style::LilyTiger => "lily-tiger",
-            Style::LilyWater => "lily-water",
             Style::LilyLine => "lily-line",
+            Style::LilyBouquet => "lily-bouquet",
+            Style::LilySatin => "lily-satin",
+            Style::LilyStar => "lily-star",
         }
     }
 
@@ -280,9 +285,10 @@ impl Style {
             Style::WaveMesh => "A ribbon of smooth wavy lines: waves from the hash, height from the content; brighter stretches spell the bits.",
             Style::BinaryShapes => "The hash as rows of 0s and 1s, with outlined squares, hexagons and bars for groups of bits.",
             Style::DotBloom => "A ruffled shell of dots around a dotted sphere; lobes from the hash, ruffles from the content.",
-            Style::LilyGold => "A lily of gold dots dissolving into sparkles; bigger dots are the 1 bits of the hash.",
-            Style::LilyTiger => "A tiger lily with curving petals and stamens; the spots are the 1 bits of the hash.",
-            Style::LilyWater => "A water lily on its leaf, seen from above; long stamens are the 1 bits of the hash.",
+            Style::LilyGold => "One to three lilies of dots dissolving into sparkles, in gold, other metals or colours from the hash; bigger dots are the 1 bits.",
+            Style::LilyBouquet => "A bouquet of painted lilies with leaves and buds on a light page; dark speckles on the petals are the 1 bits of the hash.",
+            Style::LilySatin => "Satin-white lilies with a blush throat on black; dark speckles on the petals are the 1 bits of the hash.",
+            Style::LilyStar => "Deep pink star lilies with white edges on dark green; dark speckles on the petals are the 1 bits of the hash.",
             Style::LilyLine => "A lily drawn as fine nested outlines, framed by a dash for every bit of the hash.",
         }
     }
@@ -366,9 +372,10 @@ pub(crate) fn sample(style: Style, p: &Params, u: f32, v: f32, transparent: bool
         Style::BinaryShapes => s7::binary_shapes(p, x, y),
         Style::DotBloom => s7::dot_bloom(p, x, y),
         Style::LilyGold => s8::gold_lily(p, x, y),
-        Style::LilyTiger => s8::tiger_lily(p, x, y),
-        Style::LilyWater => s8::water_lily(p, x, y),
         Style::LilyLine => s8::line_lily(p, x, y),
+        Style::LilyBouquet => s8::bouquet_lily(p, x, y),
+        Style::LilySatin => s8::satin_lily(p, x, y),
+        Style::LilyStar => s8::star_lily(p, x, y),
     };
     if transparent {
         (fg, a)

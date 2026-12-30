@@ -51,7 +51,7 @@ COMMANDS
   check SAVED [PATH] (also: verify)        read a saved fingerprint; with PATH, check if it still matches
   compare PATH_A PATH_B                    are two items identical?
   algorithms (also: hashes)                list every hash type
-  styles                                   list the 43 visual styles
+  styles                                   list the 45 visual styles
   encode PATH... (also: file-dna, pack)    File DNA: pack a whole file, folder or app into a picture
   decode PICTURE... (also: recover)        File DNA: get the exact file, folder or app back
   config                                   show or change saved settings
@@ -138,13 +138,14 @@ of pictures in the chosen look (NAME.filedna.part001.png, part002…, up to
 
   -o, --output FILE     where to save (only with one FILE)
   -d, --out-dir DIR     folder to save into, as NAME.filedna.png
-      --mode LOOK       one of 44 looks. Pixel looks: bases (DNA colours,
+      --mode LOOK       one of 46 looks. Pixel looks: bases (DNA colours,
                         default), binary, gray, color, pastel, ocean, sunset,
                         forest, lavender, mint, rose, aurora, ember, nordic.
                         Art shapes: orbit, iris, hexgem, prism, helix, echo,
                         mosaic, sunburst, maze, mandala, topography, tartan,
                         spiral, honeycomb, glass, skyline, bubbles, burst,
-                        tunnel, dot-bloom. Digital signal: circuit, chip, scope,
+                        tunnel, dot-bloom, lily-gold, lily-line. Digital
+                        signal: circuit, chip, scope,
                         waveform, spectrum, radar, terminal, barcode,
                         wave-mesh, binary-shapes.
                         (Shapes take files that pack to 8 MB or less.)
@@ -196,7 +197,7 @@ Without options, show the saved settings. Options change them:
   --size SIZE           default picture size, e.g. 2048 or 4k
   --background BG       default background: original, black, gray, white or transparent
   --tone TONE           default colour: color, grayscale or bw
-  --mode LOOK           default File DNA look: bases, binary, gray, color, pastel, ocean, sunset, forest, lavender, mint, rose, aurora, ember, nordic, an art shape (orbit, iris, hexgem, prism, helix, echo, mosaic, sunburst, maze, mandala, topography, tartan, spiral, honeycomb, glass, skyline, bubbles, burst, tunnel, dot-bloom) or a digital-signal shape (circuit, chip, scope, waveform, spectrum, radar, terminal, barcode, wave-mesh, binary-shapes)
+  --mode LOOK           default File DNA look: bases, binary, gray, color, pastel, ocean, sunset, forest, lavender, mint, rose, aurora, ember, nordic, an art shape (orbit, iris, hexgem, prism, helix, echo, mosaic, sunburst, maze, mandala, topography, tartan, spiral, honeycomb, glass, skyline, bubbles, burst, tunnel, dot-bloom, lily-gold, lily-line) or a digital-signal shape (circuit, chip, scope, waveform, spectrum, radar, terminal, barcode, wave-mesh, binary-shapes)
   --file-scale N        default File DNA enlargement: 1, 2, 4 or 8
   --file-pack P         default File DNA packing: fast or smallest
   --file-big B          big inputs (over 64 MB): one (DNA Deep picture) or split
@@ -378,7 +379,7 @@ fn tone_of(s: &str) -> Result<Tone, String> {
 }
 
 fn mode_of(s: &str) -> Result<filedna::Mode, String> {
-    filedna::Mode::from_name(s).ok_or_else(|| format!("Unknown File DNA look \"{s}\". Use bases, binary, gray, color, pastel, ocean, sunset, forest, lavender, mint, rose, aurora, ember, nordic, an art shape (orbit, iris, hexgem, prism, helix, echo, mosaic, sunburst, maze, mandala, topography, tartan, spiral, honeycomb, glass, skyline, bubbles, burst, tunnel, dot-bloom) or a digital-signal shape (circuit, chip, scope, waveform, spectrum, radar, terminal, barcode, wave-mesh, binary-shapes)."))
+    filedna::Mode::from_name(s).ok_or_else(|| format!("Unknown File DNA look \"{s}\". Use bases, binary, gray, color, pastel, ocean, sunset, forest, lavender, mint, rose, aurora, ember, nordic, an art shape (orbit, iris, hexgem, prism, helix, echo, mosaic, sunburst, maze, mandala, topography, tartan, spiral, honeycomb, glass, skyline, bubbles, burst, tunnel, dot-bloom, lily-gold, lily-line) or a digital-signal shape (circuit, chip, scope, waveform, spectrum, radar, terminal, barcode, wave-mesh, binary-shapes)."))
 }
 
 fn pack_of(v: &str) -> Result<filedna::Effort, String> {

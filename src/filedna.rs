@@ -111,6 +111,9 @@ pub enum Mode {
     WaveMesh,
     BinaryShapes,
     DotBloom,
+    // Lily shapes (see `fileart3`).
+    LilyGold,
+    LilyLine,
 }
 
 /// How a look stores its pixels.
@@ -128,7 +131,7 @@ enum Kind {
 pub const BASE_PALETTE: [[u8; 3]; 4] = [[74, 222, 128], [97, 166, 250], [250, 191, 36], [247, 112, 112]];
 
 impl Mode {
-    pub const ALL: [Mode; 44] = [
+    pub const ALL: [Mode; 46] = [
         Mode::Bases,
         Mode::Binary,
         Mode::Gray,
@@ -173,6 +176,8 @@ impl Mode {
         Mode::WaveMesh,
         Mode::BinaryShapes,
         Mode::DotBloom,
+        Mode::LilyGold,
+        Mode::LilyLine,
     ];
 
     /// Looks that fill the picture with the file's pixels, row by row.

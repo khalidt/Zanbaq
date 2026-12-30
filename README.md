@@ -51,9 +51,9 @@ Zanbaq runs on macOS, Windows and Linux, and everything happens on your computer
 
 | | |
 |---|---|
-| **Visual fingerprints** | 43 styles, from the Classic emblem to Wave mesh, Dot bloom, Circuit, Mosaic, QR code and Fingerprint card. Every style spells out the full hash; shapes and colours come from the hash and the content. |
+| **Visual fingerprints** | 45 styles, from the Classic emblem to Gold lily, Line lily, Wave mesh, Dot bloom, Circuit, Mosaic, QR code and Fingerprint card. Every style spells out the full hash; shapes and colours come from the hash and the content. |
 | **15 hash types** | SHA-256 (default), MD5, SHA-1, SHA-2, SHA-3, BLAKE2s, BLAKE2b and BLAKE3. Results match standard tools such as `shasum`. |
-| **File DNA** | Pack a whole file, folder or app into a picture in one of 44 looks and recover it byte for byte. Folders and apps keep every file, folder, link and permission. |
+| **File DNA** | Pack a whole file, folder or app into a picture in one of 46 looks and recover it byte for byte. Folders and apps keep every file, folder, link and permission. |
 | **DNA Deep** | One picture that shows the fingerprint and holds an item of any size. Large items can also be saved as a set of pictures. |
 | **Check and compare** | Check a saved fingerprint against a file, or compare two items side by side. |
 | **Flexible saving** | PNG from 256 to 8192 pixels or any custom size, SVG, five backgrounds, colour, grayscale or black and white, and an optional caption. |
@@ -69,10 +69,10 @@ Zanbaq runs on macOS, Windows and Linux, and everything happens on your computer
   <img src="docs/media/screen-light.png" width="49%" alt="The welcome screen with recent items, light theme">
 </p>
 
-All 43 fingerprint styles, drawn from the same file:
+All 45 fingerprint styles, drawn from the same file:
 
 <p align="center">
-  <img src="docs/media/styles.png" width="880" alt="All 43 fingerprint styles">
+  <img src="docs/media/styles.png" width="880" alt="All 45 fingerprint styles">
 </p>
 
 ## Download
@@ -147,7 +147,7 @@ zanbaq fingerprint PATH... [options]      save fingerprint pictures (alias: fp)
     -s SIZE                             256, 512, 1024, 2048, 4096, 8192, or 128 to 16384
     --small-file | --full-colour        up to 256 colours (default) or every colour
     -H HASH                             hash type
-    --style STYLE                       one of 43 styles (zanbaq styles lists them)
+    --style STYLE                       one of 45 styles (zanbaq styles lists them)
     --label name,hash,time,app | all | none
     -b original|black|gray|white|transparent
     --tone color|grayscale|bw
@@ -155,7 +155,7 @@ zanbaq fingerprint PATH... [options]      save fingerprint pictures (alias: fp)
 
 zanbaq encode PATH [options]              File DNA: pack a file, folder or app into a picture
     -o OUT.png|OUT.svg | -d DIR
-    --mode LOOK                         one of 44 looks (zanbaq help encode)
+    --mode LOOK                         one of 46 looks (zanbaq help encode)
     --style STYLE                       a DNA Deep picture showing this fingerprint style
     --scale 1|2|4|8                     enlarge the picture; it still recovers
     --pack fast|smallest                compression effort
