@@ -279,6 +279,9 @@ pub fn setup_style(ctx: &egui::Context) {
         // Widgets keep their exact size when hovered or pressed (no jumping).
         for w in [&mut v.widgets.inactive, &mut v.widgets.hovered, &mut v.widgets.active, &mut v.widgets.open, &mut v.widgets.noninteractive] {
             w.expansion = 0.0;
+            // egui trims a button's padding by its outline width; one width
+            // for every state keeps the size fixed.
+            w.bg_stroke.width = 1.0;
         }
         style.spacing.button_padding = Vec2::new(12.0, 6.0);
         style.spacing.item_spacing = Vec2::new(8.0, 6.0);
@@ -368,24 +371,10 @@ pub fn small_button(text: &str) -> egui::Button<'static> {
         .fill(pal().card_hi)
         .stroke(Stroke::new(1.0, pal().border))
         .corner_radius(CornerRadius::same(6))
+        // A fixed height, so hovering never shifts what sits below.
+        .min_size(Vec2::new(0.0, 26.0))
 }
 
-pub fn how_to_read(ui: &mut egui::Ui) {
-    egui::CollapsingHeader::new(RichText::new("How to read a fingerprint").color(pal().text)).default_open(false).show(ui, |ui| {
-        for (title, text) in [
-            ("Outer ticks", "Every bit of the hash, starting at the white mark on top and going clockwise."),
-            ("Coloured ring", "The same hash as DNA bases (A, C, G, T) with the matching strand inside it."),
-            ("Fine ticks", "How often each of the 256 possible byte values appears in the content."),
-            ("Wave ring", "How varied each of 128 slices of the content is, from start to end."),
-            ("Ridges", "A fingerprint whorl shaped by the hash; thicker ridges mean busier content."),
-            ("Core", "A rosette whose petals and colours come from the hash."),
-        ] {
-            ui.label(RichText::new(title).strong().color(pal().accent_ink));
-            ui.add(egui::Label::new(RichText::new(text).size(12.0).color(pal().muted)).wrap());
-            ui.add_space(2.0);
-        }
-    });
-}
 
 pub fn entropy_words(e: f32, size: u64) -> &'static str {
     if size == 0 {

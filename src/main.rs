@@ -47,6 +47,7 @@ mod styles4;
 mod styles5;
 mod styles6;
 mod styles7;
+mod styles8;
 mod update;
 mod svg;
 mod widgets;

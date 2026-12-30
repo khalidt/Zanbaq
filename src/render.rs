@@ -98,11 +98,17 @@ pub(crate) struct Params {
     pub(crate) title: (usize, usize, Vec<u8>),
     /// Shapes for the geometry styles, worked out once per picture.
     pub(crate) geo: crate::styles7::Geo,
+    /// Shapes for the lily styles.
+    pub(crate) lily: crate::styles8::LilyGeo,
 }
 
 impl Params {
     pub(crate) fn geo(&self) -> &crate::styles7::Geo {
         &self.geo
+    }
+
+    pub(crate) fn lily(&self) -> &crate::styles8::LilyGeo {
+        &self.lily
     }
 }
 
@@ -193,6 +199,7 @@ pub(crate) fn params(a: &Analysis) -> Params {
     let mut profile = a.profile.clone();
     profile.resize(PROFILE_LEN, 0.0);
     let geo = crate::styles7::geo(&a.digest, &bits, &profile);
+    let lily = crate::styles8::geo(&a.digest, &bits, &profile);
     let mut histogram = a.histogram.clone();
     histogram.resize(256, 0.0);
 
@@ -219,6 +226,7 @@ pub(crate) fn params(a: &Analysis) -> Params {
         qr_width: qr.as_ref().map(|q| q.width()).unwrap_or(0),
         title: crate::label::text_mask("Zanbaq", 120.0),
         geo,
+        lily,
     }
 }
 

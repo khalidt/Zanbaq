@@ -24,6 +24,7 @@ use crate::styles4 as s4;
 use crate::styles5 as s5;
 use crate::styles6 as s6;
 use crate::styles7 as s7;
+use crate::styles8 as s8;
 use std::f32::consts::{PI, TAU};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
@@ -72,9 +73,17 @@ pub enum Style {
     WaveMesh,
     BinaryShapes,
     DotBloom,
+    // Lily designs to choose from (not in the gallery yet).
+    LilyGold,
+    LilyTiger,
+    LilyWater,
+    LilyLine,
 }
 
 impl Style {
+    /// Lily designs to choose from; reachable by name, not shown in the gallery.
+    pub const LILIES: [Style; 4] = [Style::LilyGold, Style::LilyTiger, Style::LilyWater, Style::LilyLine];
+
     pub const ALL: [Style; 43] = [
         Style::Classic,
         Style::Helix,
@@ -166,6 +175,10 @@ impl Style {
             Style::WaveMesh => "Wave mesh",
             Style::BinaryShapes => "Binary shapes",
             Style::DotBloom => "Dot bloom",
+            Style::LilyGold => "Gold lily",
+            Style::LilyTiger => "Tiger lily",
+            Style::LilyWater => "Water lily",
+            Style::LilyLine => "Line lily",
         }
     }
 
@@ -215,6 +228,10 @@ impl Style {
             Style::WaveMesh => "wave-mesh",
             Style::BinaryShapes => "binary-shapes",
             Style::DotBloom => "dot-bloom",
+            Style::LilyGold => "lily-gold",
+            Style::LilyTiger => "lily-tiger",
+            Style::LilyWater => "lily-water",
+            Style::LilyLine => "lily-line",
         }
     }
 
@@ -263,6 +280,10 @@ impl Style {
             Style::WaveMesh => "A ribbon of smooth wavy lines: waves from the hash, height from the content; brighter stretches spell the bits.",
             Style::BinaryShapes => "The hash as rows of 0s and 1s, with outlined squares, hexagons and bars for groups of bits.",
             Style::DotBloom => "A ruffled shell of dots around a dotted sphere; lobes from the hash, ruffles from the content.",
+            Style::LilyGold => "A lily of gold dots dissolving into sparkles; bigger dots are the 1 bits of the hash.",
+            Style::LilyTiger => "A tiger lily with curving petals and stamens; the spots are the 1 bits of the hash.",
+            Style::LilyWater => "A water lily on its leaf, seen from above; long stamens are the 1 bits of the hash.",
+            Style::LilyLine => "A lily drawn as fine nested outlines, framed by a dash for every bit of the hash.",
         }
     }
 
@@ -291,7 +312,7 @@ impl Style {
             "bloom" | "flower" => "dot-bloom",
             other => other,
         };
-        Style::ALL.iter().copied().find(|x| x.id() == s)
+        Style::ALL.iter().chain(Style::LILIES.iter()).copied().find(|x| x.id() == s)
     }
 }
 
@@ -344,6 +365,10 @@ pub(crate) fn sample(style: Style, p: &Params, u: f32, v: f32, transparent: bool
         Style::WaveMesh => s7::wave_mesh(p, x, y),
         Style::BinaryShapes => s7::binary_shapes(p, x, y),
         Style::DotBloom => s7::dot_bloom(p, x, y),
+        Style::LilyGold => s8::gold_lily(p, x, y),
+        Style::LilyTiger => s8::tiger_lily(p, x, y),
+        Style::LilyWater => s8::water_lily(p, x, y),
+        Style::LilyLine => s8::line_lily(p, x, y),
     };
     if transparent {
         (fg, a)
@@ -353,7 +378,8 @@ pub(crate) fn sample(style: Style, p: &Params, u: f32, v: f32, transparent: bool
 }
 
 fn background(style: Style, p: &Params, x: f32, y: f32) -> [f32; 3] {
-    if let Some(c) = s7::background(style, p, x, y)
+    if let Some(c) = s8::background(style, p, x, y)
+        .or_else(|| s7::background(style, p, x, y))
         .or_else(|| s2::background(style, p, x, y))
         .or_else(|| s3::background(style, p, x, y))
         .or_else(|| s4::background(style, p, x, y))

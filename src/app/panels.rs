@@ -132,8 +132,6 @@ impl DnaApp {
                     .wrap(),
                 );
             });
-            ui.add_space(10.0);
-            how_to_read(ui);
             return;
         };
 
@@ -607,8 +605,6 @@ impl DnaApp {
             let algos: Vec<Algo> = Algo::ALL.iter().copied().filter(|a| !have.contains(a)).collect();
             self.queue.push_back(Task::Hashes { idx: i, algos });
         }
-        ui.add_space(10.0);
-        how_to_read(ui);
     }
 
     pub(super) fn collection(&mut self, ui: &mut egui::Ui) {
@@ -1453,30 +1449,6 @@ impl DnaApp {
                     );
                 });
                 ui.add_space(10.0);
-                about_section(ui, "How it works");
-                for (title, text) in [
-                    (
-                        "Content",
-                        "Every byte is read. The content's character, such as how varied each part is and which byte values \
-                         it uses, shapes and colours the picture.",
-                    ),
-                    (
-                        "Hash",
-                        "A cryptographic hash of the same bytes (SHA-256 by default, or MD5, SHA-1, SHA-2, SHA-3 and BLAKE) \
-                         is spelled out in every picture, so two different items can never share one.",
-                    ),
-                    (
-                        "File DNA",
-                        "A picture can also hold the complete file, folder or app, and Zanbaq recovers it byte for byte.",
-                    ),
-                ] {
-                    ui.horizontal_top(|ui| {
-                        ui.add_sized([74.0, 18.0], egui::Label::new(RichText::new(title).strong().color(pal().accent_ink)));
-                        ui.add(egui::Label::new(RichText::new(text).color(pal().muted)).wrap());
-                    });
-                    ui.add_space(3.0);
-                }
-                ui.add_space(6.0);
                 about_section(ui, "License");
                 ui.add(
                     egui::Label::new(
