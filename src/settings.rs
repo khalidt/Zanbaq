@@ -30,21 +30,21 @@ pub struct Settings {
     pub backdrop: Backdrop,
     /// Colour treatment for saved pictures.
     pub tone: Tone,
-    /// Look used for File DNA pictures.
-    pub file_mode: crate::filedna::Mode,
-    /// Enlargement for saved File DNA pictures (1, 2, 4 or 8).
+    /// Look used for Dataprint pictures.
+    pub file_mode: crate::dataprint::Mode,
+    /// Enlargement for saved Dataprint pictures (1, 2, 4 or 8).
     pub file_scale: usize,
-    /// How hard File DNA works on the size.
+    /// How hard Dataprint works on the size.
     pub file_pack: crate::filepack::Effort,
-    /// Save File DNA pictures as SVG (holding the exact PNG) instead of PNG.
+    /// Save Dataprint pictures as SVG (holding the exact PNG) instead of PNG.
     pub file_svg: bool,
-    /// Big files: a set of pictures in the chosen look instead of one DNA Deep picture.
+    /// Big files: a set of pictures in the chosen look instead of one Deep Dataprint picture.
     pub big_split: bool,
-    /// How DNA Deep pictures look.
-    pub deep_look: crate::filedeep::DeepLook,
-    /// Visual style for new fingerprints.
+    /// How Deep Dataprint pictures look.
+    pub deep_look: crate::dataprint_deep::DeepLook,
+    /// Visual style for new Digitalprints.
     pub style: Style,
-    /// Save fingerprint PNGs with at most 256 colours (much smaller files).
+    /// Save Digitalprint PNGs with at most 256 colours (much smaller files).
     pub compact: bool,
     /// Look for a newer version on start (at most once a day).
     pub update_check: bool,
@@ -54,7 +54,7 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { default_algo: Algo::Sha256, label: LabelOptions::default(), format: Format::Png, size: 1024, light: false, backdrop: Backdrop::Original, tone: Tone::Color, file_mode: crate::filedna::Mode::Bases, file_scale: 1, file_pack: crate::filepack::Effort::Fast, file_svg: false, big_split: false, deep_look: crate::filedeep::DeepLook::Sharp, style: Style::Classic, compact: true, update_check: true, update_last: 0 }
+        Self { default_algo: Algo::Sha256, label: LabelOptions::default(), format: Format::Png, size: 1024, light: false, backdrop: Backdrop::Original, tone: Tone::Color, file_mode: crate::dataprint::Mode::Bases, file_scale: 1, file_pack: crate::filepack::Effort::Fast, file_svg: false, big_split: false, deep_look: crate::dataprint_deep::DeepLook::Sharp, style: Style::Classic, compact: true, update_check: true, update_last: 0 }
     }
 }
 
@@ -97,18 +97,18 @@ impl Settings {
                 "theme" => s.light = v.trim() == "light",
                 "background" => s.backdrop = Backdrop::from_name(v).unwrap_or_default(),
                 "tone" => s.tone = Tone::from_name(v).unwrap_or_default(),
-                "file_dna" => s.file_mode = crate::filedna::Mode::from_name(v).unwrap_or_default(),
-                "file_dna_scale" => {
+                "dataprint" => s.file_mode = crate::dataprint::Mode::from_name(v).unwrap_or_default(),
+                "dataprint_scale" => {
                     if let Ok(n) = v.trim().parse::<usize>() {
-                        if crate::filedna::SCALES.contains(&n) {
+                        if crate::dataprint::SCALES.contains(&n) {
                             s.file_scale = n;
                         }
                     }
                 }
-                "file_dna_deep" => s.deep_look = crate::filedeep::DeepLook::from_name(v).unwrap_or_default(),
-                "file_dna_big" => s.big_split = v.trim() == "split",
-                "file_dna_format" => s.file_svg = v.trim() == "svg",
-                "file_dna_packing" => s.file_pack = crate::filepack::Effort::from_name(v).unwrap_or_default(),
+                "dataprint_deep" => s.deep_look = crate::dataprint_deep::DeepLook::from_name(v).unwrap_or_default(),
+                "dataprint_big" => s.big_split = v.trim() == "split",
+                "dataprint_format" => s.file_svg = v.trim() == "svg",
+                "dataprint_packing" => s.file_pack = crate::filepack::Effort::from_name(v).unwrap_or_default(),
                 "style" => s.style = Style::from_name(v).unwrap_or_default(),
                 "save_compact" => s.compact = on,
                 "update_check" => s.update_check = on,
@@ -144,7 +144,7 @@ impl Settings {
             let _ = std::fs::create_dir_all(dir);
         }
         let text = format!(
-            "default_hash={}\nlabel_name={}\nlabel_hash={}\nlabel_time={}\nlabel_app={}\nsave_format={}\nsave_size={}\ntheme={}\nbackground={}\ntone={}\nfile_dna={}\nfile_dna_scale={}\nfile_dna_packing={}\nfile_dna_format={}\nfile_dna_big={}\nfile_dna_deep={}\nstyle={}\nsave_compact={}\nupdate_check={}\nupdate_last={}\n",
+            "default_hash={}\nlabel_name={}\nlabel_hash={}\nlabel_time={}\nlabel_app={}\nsave_format={}\nsave_size={}\ntheme={}\nbackground={}\ntone={}\ndataprint={}\ndataprint_scale={}\ndataprint_packing={}\ndataprint_format={}\ndataprint_big={}\ndataprint_deep={}\nstyle={}\nsave_compact={}\nupdate_check={}\nupdate_last={}\n",
             self.default_algo.label(),
             self.label.name,
             self.label.hash,

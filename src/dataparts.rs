@@ -10,9 +10,9 @@
 //
 // Commercial use is prohibited.
 
-//! File DNA for files and folders of any size: a numbered set of pictures.
+//! Dataprint for files and folders of any size: a numbered set of pictures.
 //!
-//! Small items go into one picture, all in memory (`filedna`). Anything
+//! Small items go into one picture, all in memory (`dataprint`). Anything
 //! bigger than one picture holds is *streamed*: the file (or the folder's
 //! archive) is read a piece at a time, compressed on the fly with Zstandard
 //! (long-range matching, all cores), and the compressed stream is cut into
@@ -32,16 +32,16 @@
 //! SHA-256 [32] (last part only), CRC-32 u32, name length u16, name.
 
 use crate::dna::Progress;
-use crate::filedna::{self, Effort, Encoded, Method, Mode};
+use crate::dataprint::{self, Effort, Encoded, Method, Mode};
 use sha2::{Digest, Sha256};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
 
 pub const PART_VERSION: u8 = 5;
-pub const KEY_GROUP: &str = "Zanbaq-FileDNA-Set";
-pub const KEY_PART: &str = "Zanbaq-FileDNA-Part";
-pub const KEY_LAST: &str = "Zanbaq-FileDNA-Last";
+pub const KEY_GROUP: &str = "Zanbaq-Dataprint-Set";
+pub const KEY_PART: &str = "Zanbaq-Dataprint-Part";
+pub const KEY_LAST: &str = "Zanbaq-Dataprint-Last";
 const FIXED: usize = 86;
 
 /// Where the pictures of a set go: `base` + ".part001.png" and so on.
@@ -116,7 +116,7 @@ impl PartWriter {
         let name = self.name.as_bytes();
         let name = &name[..name.len().min(1024)];
         let mut h = Vec::with_capacity(FIXED + name.len() + chunk.len());
-        h.extend_from_slice(filedna::MAGIC);
+        h.extend_from_slice(dataprint::MAGIC);
         h.push(PART_VERSION);
         h.push(Method::Packed(crate::filepack::Codec::Zstd, 0).to_u8());
         h.push(self.folder.is_some() as u8 | (last.is_some() as u8) << 1);
@@ -135,9 +135,9 @@ impl PartWriter {
         self.payload += chunk.len() as u64;
         let kind = if self.folder.is_some() { "folder" } else { "file" };
         let text: Vec<(&'static str, String)> = vec![
-            (filedna::KEY_FILEDNA, PART_VERSION.to_string()),
-            (filedna::KEY_MODE, self.mode.id().to_string()),
-            (filedna::KEY_KIND, kind.to_string()),
+            (dataprint::KEY_DATAPRINT, PART_VERSION.to_string()),
+            (dataprint::KEY_MODE, self.mode.id().to_string()),
+            (dataprint::KEY_KIND, kind.to_string()),
             (KEY_GROUP, hex(&self.group)),
             (KEY_PART, (self.index + 1).to_string()),
             (KEY_LAST, if last.is_some() { "1" } else { "0" }.to_string()),
@@ -146,13 +146,13 @@ impl PartWriter {
             ("Software", format!("Zanbaq v{}", env!("CARGO_PKG_VERSION"))),
         ];
         let label = format!("{} (part {})", self.name, self.index + 1);
-        let (w, stream) = filedna::layout(self.mode, &h).map_err(io_err)?;
-        let png = filedna::write_png(self.mode, w, &stream, h.len(), &text, &label);
+        let (w, stream) = dataprint::layout(self.mode, &h).map_err(io_err)?;
+        let png = dataprint::write_png(self.mode, w, &stream, h.len(), &text, &label);
         let path = self.out.path(self.index);
         let bytes = if self.out.svg {
             let what = format!("Part {} of a set holding {}", self.index + 1, kind);
             let extra = format!(" set=\"{}\" part=\"{}\" last=\"{}\"", hex(&self.group), self.index + 1, last.is_some() as u8);
-            filedna::svg_wrap(&png, w, 1, &self.name, self.mode, &what, kind, &hex(&sha), &extra).into_bytes()
+            dataprint::svg_wrap(&png, w, 1, &self.name, self.mode, &what, kind, &hex(&sha), &extra).into_bytes()
         } else {
             png.clone()
         };
@@ -232,7 +232,7 @@ pub fn encode_stream(path: &Path, mode: Mode, effort: Effort, progress: Option<&
         None => {
             let dir = std::env::temp_dir().join("zanbaq-sets").join(hex(&group));
             std::fs::create_dir_all(&dir).map_err(|e| format!("Couldn't make a temporary folder: {e}"))?;
-            (PartOut { base: dir.join(format!("{name}.filedna")), svg: false }, Some(dir))
+            (PartOut { base: dir.join(format!("{name}.dataprint")), svg: false }, Some(dir))
         }
     };
     let writer = PartWriter {
@@ -240,7 +240,7 @@ pub fn encode_stream(path: &Path, mode: Mode, effort: Effort, progress: Option<&
         name: name.clone(),
         folder: plan.as_ref().map(|p| p.summary),
         group,
-        cap: filedna::part_cap(mode),
+        cap: dataprint::part_cap(mode),
         buf: Vec::new(),
         index: 0,
         out,
@@ -320,7 +320,7 @@ pub fn save_set(enc: &Encoded, out: &PartOut, k: usize, progress: Option<&Progre
             let (set, part, last) = tags(f).ok_or("A picture of the set is damaged.")?;
             let what = format!("Part {} of a set holding {}", part + 1, kind);
             let extra = format!(" set=\"{set}\" part=\"{}\" last=\"{}\"", part + 1, last as u8);
-            let svg = filedna::svg_wrap(&png, width, k, &enc.name, enc.mode, &what, kind, &sha, &extra);
+            let svg = dataprint::svg_wrap(&png, width, k, &enc.name, enc.mode, &what, kind, &sha, &extra);
             std::fs::write(&dest, svg).map_err(|e| format!("Couldn't save {}: {e}", dest.display()))?;
         } else {
             std::fs::copy(f, &dest).map_err(|e| format!("Couldn't save {}: {e}", dest.display()))?;
@@ -350,7 +350,7 @@ struct PartHeader {
 
 fn parse(stream: &[u8]) -> Result<PartHeader, String> {
     let bad = || "This picture of a set is damaged.".to_string();
-    if stream.len() < FIXED || &stream[..4] != filedna::MAGIC || stream[4] != PART_VERSION {
+    if stream.len() < FIXED || &stream[..4] != dataprint::MAGIC || stream[4] != PART_VERSION {
         return Err(bad());
     }
     let u32_at = |i: usize| u32::from_le_bytes(stream[i..i + 4].try_into().unwrap());
@@ -429,7 +429,7 @@ pub fn find_set(path: &Path, stream: &[u8], mode: Mode) -> Result<PartSet, Strin
         .iter()
         .find(|(_, (_, last))| *last)
         .ok_or_else(|| format!("The last picture of this set is missing. Put all the pictures of {} in the same folder.", me.name))?;
-    let (last_stream, _, _) = filedna::picture_stream(&filedna::load_picture(last_path)?)?;
+    let (last_stream, _, _) = dataprint::picture_stream(&dataprint::load_picture(last_path)?)?;
     let last = parse(&last_stream)?;
     if last.group != me.group || !last.last || last.count == 0 {
         return Err("This picture set is damaged.".into());
@@ -475,8 +475,8 @@ impl Read for PartReader<'_> {
             }
             let path = &self.set.files[self.next];
             let which = |e: String| io_err(format!("Picture {} of the set ({}): {e}", self.next + 1, path.display()));
-            let png = filedna::load_picture(path).map_err(which)?;
-            let (stream, _, _) = filedna::picture_stream(&png).map_err(which)?;
+            let png = dataprint::load_picture(path).map_err(which)?;
+            let (stream, _, _) = dataprint::picture_stream(&png).map_err(which)?;
             drop(png);
             let h = parse(&stream).map_err(which)?;
             if h.group != self.set.group || h.index as usize != self.next {
@@ -590,11 +590,11 @@ mod tests {
         std::fs::write(&src, &data).unwrap();
         for (mode, svg) in [(Mode::Mint, false), (Mode::Binary, true)] {
             let out = PartOut { base: base.join(format!("pics-{}", mode.id())), svg };
-            let enc = filedna::encode_to(&src, mode, Effort::Fast, None, Some(out)).unwrap();
+            let enc = dataprint::encode_to(&src, mode, Effort::Fast, None, Some(out)).unwrap();
             let files = enc.parts.as_ref().unwrap().files.clone();
             assert!(files.len() >= 2, "{mode:?} should need several pictures");
             // Open from a middle picture: the set is found.
-            let filedna::Opened::Parts(set) = filedna::open(&files[files.len() / 2]).unwrap() else { panic!("not a set") };
+            let dataprint::Opened::Parts(set) = dataprint::open(&files[files.len() / 2]).unwrap() else { panic!("not a set") };
             assert_eq!(set.count, files.len());
             let back = base.join(format!("back-{}", mode.id()));
             set.restore(&back, false, None).unwrap();
@@ -602,7 +602,7 @@ mod tests {
             // A missing picture is reported.
             let moved = files[1].with_extension("hidden");
             std::fs::rename(&files[1], &moved).unwrap();
-            assert!(filedna::open(&files[0]).is_err());
+            assert!(dataprint::open(&files[0]).is_err());
             std::fs::rename(&moved, &files[1]).unwrap();
         }
         std::fs::remove_dir_all(&base).ok();

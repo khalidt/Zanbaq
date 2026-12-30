@@ -10,7 +10,7 @@
 //
 // Commercial use is prohibited.
 
-//! Saving fingerprints as PNG pictures, with the DNA written inside the file
+//! Saving Digitalprints as PNG pictures, with the DNA written inside the file
 //! so a saved picture can later be checked against a file.
 
 use crate::dna::{self, Algo, Analysis};
@@ -258,7 +258,7 @@ pub fn caption_lines(
     lines
 }
 
-pub fn save_fingerprint(path: &Path, a: &Analysis, art: &Art, opts: &ExportOptions) -> Result<(), String> {
+pub fn save_digitalprint(path: &Path, a: &Analysis, art: &Art, opts: &ExportOptions) -> Result<(), String> {
     let when = chrono::Local::now();
     let style = opts.style;
     let (w, h, rgba) = if opts.label.any() {
@@ -317,7 +317,7 @@ impl Format {
     }
 }
 
-/// Everything about how to save a fingerprint.
+/// Everything about how to save a Digitalprint.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ExportOptions {
     pub format: Format,
@@ -337,7 +337,7 @@ pub struct ExportOptions {
 pub const MIN_SIZE: usize = 128;
 pub const MAX_SIZE: usize = 16384;
 
-/// Save a fingerprint as PNG or SVG. `art` is reused when it already has the
+/// Save a Digitalprint as PNG or SVG. `art` is reused when it already has the
 /// right size; otherwise the picture is drawn again at `opts.size`.
 /// Returns the saved picture's width and height.
 pub fn export(
@@ -359,7 +359,7 @@ pub fn export(
                     &fresh
                 }
             };
-            save_fingerprint(path, a, art, opts)?;
+            save_digitalprint(path, a, art, opts)?;
             let h = if opts.label.any() {
                 label::layout(&caption_lines(a, &opts.label, &chrono::Local::now(), opts.background.light_caption()), size as f32).1 as usize + size
             } else {
@@ -418,7 +418,7 @@ fn load_svg(path: &Path) -> Result<Loaded, String> {
     })
 }
 
-/// A fingerprint picture loaded back from disk.
+/// A Digitalprint picture loaded back from disk.
 pub struct Loaded {
     pub hash: Option<Vec<u8>>,
     /// The algorithm named inside the picture, if any.
@@ -445,7 +445,7 @@ impl Loaded {
     }
 }
 
-pub fn load_fingerprint(path: &Path) -> Result<Loaded, String> {
+pub fn load_digitalprint(path: &Path) -> Result<Loaded, String> {
     let mut head = [0u8; 8];
     {
         use std::io::Read;

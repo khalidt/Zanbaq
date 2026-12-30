@@ -10,7 +10,7 @@
 //
 // Commercial use is prohibited.
 
-//! Art shapes for File DNA: the whole file drawn like a visual style.
+//! Art shapes for Dataprint: the whole file drawn like a visual style.
 //!
 //! The packed file is split into 4-bit pieces and laid out along a path
 //! through the picture, from the centre outward (a planet, an eye, a gem, a
@@ -24,7 +24,7 @@
 //! on any other. Data symbols are 4 bits each and PNG's own compression
 //! codes them in about 4 bits, so the picture stays close to the packed size.
 
-use crate::filedna::Mode;
+use crate::dataprint::Mode;
 
 /// Largest packed file an art shape takes (bigger files use the classic looks).
 pub const ART_MAX: usize = 8 << 20;
@@ -44,13 +44,13 @@ const LIGHT: u8 = 29;
 const GHOST: u8 = 30;
 
 pub fn is_art(mode: Mode) -> bool {
-    matches!(mode, Mode::Orbit | Mode::Iris | Mode::HexGem | Mode::Prism | Mode::Helix | Mode::Echo) || crate::fileart2::is_mine(mode)
+    matches!(mode, Mode::Orbit | Mode::Iris | Mode::HexGem | Mode::Prism | Mode::Helix | Mode::Echo) || crate::dataart2::is_mine(mode)
 }
 
 /// 256 colours: 16 data shades, then the decoration colours.
 pub fn palette(mode: Mode) -> Vec<[u8; 3]> {
-    if crate::fileart2::is_mine(mode) {
-        return crate::fileart2::palette(mode);
+    if crate::dataart2::is_mine(mode) {
+        return crate::dataart2::palette(mode);
     }
     struct P {
         data: [[u8; 3]; 4],
@@ -514,8 +514,8 @@ pub fn layout(mode: Mode, data: &[u8]) -> Result<(usize, Vec<u8>), String> {
             crate::dna::human_size(data.len() as u64)
         ));
     }
-    if crate::fileart2::is_mine(mode) {
-        return Ok(crate::fileart2::layout(mode, data));
+    if crate::dataart2::is_mine(mode) {
+        return Ok(crate::dataart2::layout(mode, data));
     }
     let symbols = data.len() * 2;
     let s = side_for(mode, symbols);
@@ -558,8 +558,8 @@ fn paint(mode: Mode, s: usize, order: &[u32], symbols: usize, value: impl Fn(usi
 
 /// Read the data back from an art picture (one palette index per pixel).
 pub fn extract(mode: Mode, s: usize, img: &[u8]) -> Vec<u8> {
-    if crate::fileart2::is_mine(mode) {
-        return crate::fileart2::extract(mode, s, img);
+    if crate::dataart2::is_mine(mode) {
+        return crate::dataart2::extract(mode, s, img);
     }
     let order = path(mode, s);
     let mut out = Vec::with_capacity(order.len() / 2);
@@ -573,8 +573,8 @@ pub fn extract(mode: Mode, s: usize, img: &[u8]) -> Vec<u8> {
 
 /// A small sample of the shape for the gallery.
 pub fn sample(mode: Mode, bytes: &[u8], size: usize) -> Vec<u8> {
-    if crate::fileart2::is_mine(mode) {
-        return crate::fileart2::sample(mode, bytes, size);
+    if crate::dataart2::is_mine(mode) {
+        return crate::dataart2::sample(mode, bytes, size);
     }
     let order = path(mode, size);
     let symbols = order.len() * 4 / 5;

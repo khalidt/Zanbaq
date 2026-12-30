@@ -22,7 +22,7 @@ use tabs::{Tab, Target};
 use crate::dna::{self, Algo, Analysis, Progress};
 use crate::export;
 use crate::render::{self, Art};
-use crate::filedna;
+use crate::dataprint;
 use crate::looks::{self, Backdrop, Tone};
 use crate::settings::Settings;
 use crate::styles::Style;
@@ -50,12 +50,12 @@ struct Entry {
     style_thumbs: Option<Vec<TextureHandle>>,
     /// The background `art` was drawn on.
     backdrop: Backdrop,
-    /// When set, the item is shown as File DNA (the whole file as a picture).
-    file_dna: Option<FileView>,
-    /// Small previews of the four File DNA looks.
+    /// When set, the item is shown as Dataprint (the whole file as a picture).
+    dataprint: Option<FileView>,
+    /// Small previews of the four Dataprint looks.
     file_thumbs: Option<Vec<TextureHandle>>,
-    /// The picture holds the whole file (File DNA / DNA Deep), not just the
-    /// fingerprint. With a fingerprint style chosen it is a DNA Deep picture.
+    /// The picture holds the whole file (Dataprint / Deep Dataprint), not just the
+    /// Digitalprint. With a Digitalprint style chosen it is a Deep Dataprint picture.
     holds_file: bool,
     /// Which style group was last opened for the current choice.
     open_group: usize,
@@ -63,51 +63,51 @@ struct Entry {
 
 /// A file packed into a picture, ready to show and save.
 struct FileView {
-    mode: filedna::Mode,
-    enc: Arc<filedna::Encoded>,
+    mode: dataprint::Mode,
+    enc: Arc<dataprint::Encoded>,
     tex: TextureHandle,
 }
 
-/// What a DNA Deep picture shows.
+/// What a Deep Dataprint picture shows.
 enum DeepVisual {
-    /// The item's fingerprint in a visual style.
-    Fingerprint(Analysis, Style, crate::filedeep::DeepLook),
-    /// A ready picture (a File DNA look).
-    Image(crate::render::Art, crate::filedeep::DeepLook),
+    /// The item's Digitalprint in a visual style.
+    Digitalprint(Analysis, Style, crate::dataprint_deep::DeepLook),
+    /// A ready picture (a Dataprint look).
+    Image(crate::render::Art, crate::dataprint_deep::DeepLook),
 }
 
 /// Work waiting to be done in the background.
 enum Task {
-    /// Read an item and draw its fingerprint with this algorithm.
+    /// Read an item and draw its Digitalprint with this algorithm.
     Open { path: PathBuf, algo: Algo, target: Target, style: Style },
     /// Draw an item's picture again in another visual style (no re-reading).
     Restyle { idx: usize, style: Style },
-    /// Pack an item's whole file into a File DNA picture.
-    FileDna { idx: usize, mode: filedna::Mode },
+    /// Pack an item's whole file into a Dataprint picture.
+    Dataprint { idx: usize, mode: dataprint::Mode },
     /// Work out more hashes for an item already in the collection.
     Hashes { idx: usize, algos: Vec<Algo> },
-    /// Save an item's fingerprint picture.
+    /// Save an item's Digitalprint picture.
     Export { idx: usize, path: PathBuf, opts: export::ExportOptions },
-    /// Save every picture of a File DNA set.
-    SaveSet { idx: usize, out: crate::fileparts::PartOut, scale: usize },
-    /// Pack a big file in full, as one DNA Deep picture or a set of pictures.
+    /// Save every picture of a Dataprint set.
+    SaveSet { idx: usize, out: crate::dataparts::PartOut, scale: usize },
+    /// Pack a big file in full, as one Deep Dataprint picture or a set of pictures.
     SaveBig {
         src: PathBuf,
-        mode: filedna::Mode,
-        effort: filedna::Effort,
+        mode: dataprint::Mode,
+        effort: dataprint::Effort,
         deep: Option<PathBuf>,
-        set: Option<crate::fileparts::PartOut>,
-        /// For DNA Deep: the fingerprint to show, its style, and how it looks.
+        set: Option<crate::dataparts::PartOut>,
+        /// For Deep Dataprint: the Digitalprint to show, its style, and how it looks.
         visual: Option<DeepVisual>,
     },
-    /// Rebuild a file or folder from a set of File DNA pictures.
-    Restore { set: Arc<filedna::Streamed>, dest: PathBuf, replace: bool },
+    /// Rebuild a file or folder from a set of Dataprint pictures.
+    Restore { set: Arc<dataprint::Streamed>, dest: PathBuf, replace: bool },
 }
 
 enum JobOut {
     Entry(Analysis, Art, Art, Style, Backdrop),
     Restyled(Style, Art, Art, Backdrop),
-    FileDna(filedna::Mode, Arc<filedna::Encoded>, (usize, usize, Vec<u8>)),
+    Dataprint(dataprint::Mode, Arc<dataprint::Encoded>, (usize, usize, Vec<u8>)),
     Hashes(Vec<(Algo, Vec<u8>)>),
     Saved(PathBuf, usize, usize),
     /// Done; tell the person this.
@@ -171,7 +171,7 @@ type ProbeSlot = Arc<std::sync::Mutex<Option<Result<u64, String>>>>;
 pub struct DnaApp {
     /// Picture sizes for save options, worked out in the background.
     probes: std::collections::HashMap<String, ProbeSlot>,
-    /// Fingerprint save options last seen, and since when (sizes are only
+    /// Digitalprint save options last seen, and since when (sizes are only
     /// worked out once they stop changing, e.g. while dragging a custom size).
     fp_seen: Option<(String, Instant)>,
     /// The app's icon, for drawing the logo inside the window.
@@ -192,10 +192,10 @@ pub struct DnaApp {
     settings: Settings,
     shot: Option<Shot>,
     start: Instant,
-    /// A saved fingerprint to open in the check view on start.
+    /// A saved Digitalprint to open in the check view on start.
     pending_check: Option<PathBuf>,
     show_save_on_start: bool,
-    show_file_dna_on_start: Option<filedna::Mode>,
+    show_dataprint_on_start: Option<dataprint::Mode>,
     tabs: Vec<Tab>,
     active: usize,
     next_tab_id: u64,
@@ -205,7 +205,7 @@ pub struct DnaApp {
     backdrop: Option<TextureHandle>,
 }
 
-/// Upload a fingerprint and its thumbnail to the screen.
+/// Upload a Digitalprint and its thumbnail to the screen.
 fn textures(ctx: &egui::Context, a: &Analysis, art: &Art, thumb: &Art, style: Style) -> (TextureHandle, TextureHandle) {
     let opts = TextureOptions { mipmap_mode: Some(egui::TextureFilter::Linear), ..TextureOptions::LINEAR };
     let key = format!("{}-{}-{}", a.algo.label(), a.hex(), style.id());
@@ -222,13 +222,13 @@ fn file_name(p: &std::path::Path) -> String {
 
 fn entry_shown(e: &Entry, algo: Option<Algo>) -> Shown<'_> {
     let a = &e.analysis;
-    if let Some(f) = &e.file_dna {
+    if let Some(f) = &e.dataprint {
         let enc = &f.enc;
         let pct = enc.picture_bytes as f64 / enc.original.max(1) as f64 * 100.0;
         let what = if enc.folder.is_some() { "folder" } else { "file" };
         if let Some(big) = &enc.preview_of {
             let lines = vec![
-                (format!("File DNA · {} · preview of the first {}", f.mode.label(), dna::human_size(filedna::PREVIEW_BYTES as u64)), pal().accent_2, false, 12.5),
+                (format!("Dataprint · {} · preview of the first {}", f.mode.label(), dna::human_size(dataprint::PREVIEW_BYTES as u64)), pal().accent_2, false, 12.5),
                 (
                     format!("{what} {} · packed it comes to about {}", dna::human_size(big.total), dna::human_size(big.estimate)),
                     pal().muted,
@@ -236,7 +236,7 @@ fn entry_shown(e: &Entry, algo: Option<Algo>) -> Shown<'_> {
                     12.0,
                 ),
                 (
-                    format!("Big {what}: the whole {what} is packed when you save, as one DNA Deep picture or a set of pictures in this look"),
+                    format!("Big {what}: the whole {what} is packed when you save, as one Deep Dataprint picture or a set of pictures in this look"),
                     pal().muted,
                     false,
                     11.5,
@@ -248,9 +248,9 @@ fn entry_shown(e: &Entry, algo: Option<Algo>) -> Shown<'_> {
         let lines = vec![
             (
                 if n > 1 {
-                    format!("File DNA · {} · {n} pictures hold the whole {what}", f.mode.label())
+                    format!("Dataprint · {} · {n} pictures hold the whole {what}", f.mode.label())
                 } else {
-                    format!("File DNA · {} · holds the whole {what}", f.mode.label())
+                    format!("Dataprint · {} · holds the whole {what}", f.mode.label())
                 },
                 pal().accent_2,
                 false,
@@ -282,30 +282,30 @@ fn entry_shown(e: &Entry, algo: Option<Algo>) -> Shown<'_> {
         return Shown { tex: &f.tex, aspect: enc.height as f32 / enc.width as f32, title: a.name.clone(), lines };
     }
     if e.holds_file {
-        // A fingerprint style holding the whole item: a DNA Deep picture.
+        // A Digitalprint style holding the whole item: a Deep Dataprint picture.
         let what = match a.kind {
             dna::Kind::File => "file",
             dna::Kind::App => "app",
             _ => "folder",
         };
         let lines = vec![
-            (format!("DNA Deep · {} style · holds the whole {what}", e.style.label()), pal().accent_2, false, 12.5),
+            (format!("Deep Dataprint · {} style · holds the whole {what}", e.style.label()), pal().accent_2, false, 12.5),
             (
                 format!("{what} {} · packed into this picture's colour channels when you save", dna::human_size(a.size)),
                 pal().muted,
                 false,
                 12.0,
             ),
-            ("The picture shows this fingerprint; Recover gives back the exact item".to_string(), pal().muted, false, 11.5),
+            ("The picture shows this Digitalprint; Recover gives back the exact item".to_string(), pal().muted, false, 11.5),
         ];
         return Shown { tex: &e.tex, aspect: 1.0, title: a.name.clone(), lines };
     }
-    fingerprint_shown(e, algo)
+    digitalprint_shown(e, algo)
 }
 
-/// An item as its fingerprint, even when it is showing a File DNA picture
-/// (comparisons and checks are about fingerprints).
-fn fingerprint_shown(e: &Entry, algo: Option<Algo>) -> Shown<'_> {
+/// An item as its Digitalprint, even when it is showing a Dataprint picture
+/// (comparisons and checks are about Digitalprints).
+fn digitalprint_shown(e: &Entry, algo: Option<Algo>) -> Shown<'_> {
     let a = &e.analysis;
     let algo = algo.filter(|x| a.hash_of(*x).is_some()).unwrap_or(a.algo);
     let hash = a.hash_of(algo).map(dna::to_hex).unwrap_or_else(|| a.hex());
@@ -372,7 +372,7 @@ impl DnaApp {
             pending_check: check,
             // Test hook: open the save dialog straight away (used to picture it).
             show_save_on_start: std::env::var_os("ZANBAQ_SHOW_SAVE").is_some(),
-            show_file_dna_on_start: std::env::var("ZANBAQ_FILEDNA").ok().and_then(|m| filedna::Mode::from_name(&m)),
+            show_dataprint_on_start: std::env::var("ZANBAQ_DATAPRINT").ok().and_then(|m| dataprint::Mode::from_name(&m)),
             tabs: vec![Tab { id: 0, view: View::Single, current: None }],
             active: 0,
             next_tab_id: 1,
@@ -406,9 +406,9 @@ impl DnaApp {
         }
     }
 
-    /// Get a file back from a File DNA picture and save it.
-    /// Open a saved Zanbaq image: a File DNA image gives back the original
-    /// file, folder or app; a fingerprint is checked against a file by its hash.
+    /// Get a file back from a Dataprint picture and save it.
+    /// Open a saved Zanbaq image: a Dataprint image gives back the original
+    /// file, folder or app; a Digitalprint is checked against a file by its hash.
     fn recover_any(&mut self, ctx: &egui::Context) {
         let Some(pic) = rfd::FileDialog::new()
             .set_title("Choose a Zanbaq image to recover from")
@@ -417,17 +417,17 @@ impl DnaApp {
         else {
             return;
         };
-        match filedna::open(&pic) {
+        match dataprint::open(&pic) {
             Ok(opened) => self.recover_opened(opened),
-            Err(e) => match export::load_fingerprint(&pic) {
-                // Not a File DNA image: a fingerprint, checked by its hash.
+            Err(e) => match export::load_digitalprint(&pic) {
+                // Not a Dataprint image: a Digitalprint, checked by its hash.
                 Ok(l) if l.hash.is_some() => self.load_check(ctx, pic),
-                _ => self.say(format!("{e} It isn't a Zanbaq fingerprint either, so there is nothing to recover or check."), pal().bad),
+                _ => self.say(format!("{e} It isn't a Zanbaq Digitalprint either, so there is nothing to recover or check."), pal().bad),
             },
         }
     }
 
-    fn recover_opened(&mut self, opened: filedna::Opened) {
+    fn recover_opened(&mut self, opened: dataprint::Opened) {
         let rec = match opened.streamed() {
             Err(rec) => rec,
             Ok(set) => {
@@ -566,24 +566,24 @@ impl DnaApp {
                 });
                 (title, Some(idx), Target::NewTab)
             }
-            Task::FileDna { idx, mode } => {
+            Task::Dataprint { idx, mode } => {
                 let Some(e) = self.entries.get(idx) else { return };
                 let path = e.analysis.path.clone();
                 let effort = self.settings.file_pack;
                 // Another look of a file already packed the same way: just lay
                 // the packed bytes out again, no compressing.
-                let packed = e.file_dna.as_ref().filter(|f| f.enc.effort == effort && f.enc.parts.is_none()).map(|f| f.enc.clone());
+                let packed = e.dataprint.as_ref().filter(|f| f.enc.effort == effort && f.enc.parts.is_none()).map(|f| f.enc.clone());
                 let title = format!("Packing {} into a {} picture…", e.analysis.name, mode.label());
                 std::thread::spawn(move || {
                     let result = match packed {
                         Some(prev) => prev.relook(mode),
                         // Big inputs: a quick preview now, the whole when saving.
-                        None if filedna::input_size(&path).map(|n| n > filedna::BIG).unwrap_or(false) => filedna::preview_big(&path, mode, effort, Some(&p)),
-                        None => filedna::encode(&path, mode, effort, Some(&p)),
+                        None if dataprint::input_size(&path).map(|n| n > dataprint::BIG).unwrap_or(false) => dataprint::preview_big(&path, mode, effort, Some(&p)),
+                        None => dataprint::encode(&path, mode, effort, Some(&p)),
                     };
                     let result = result.map(|enc| {
-                        let view = filedna::preview(&enc, 1024);
-                        JobOut::FileDna(mode, Arc::new(enc), view)
+                        let view = dataprint::preview(&enc, 1024);
+                        JobOut::Dataprint(mode, Arc::new(enc), view)
                     });
                     let _ = tx.send(result);
                     ctx2.request_repaint();
@@ -608,10 +608,10 @@ impl DnaApp {
                 (title, Some(idx), Target::NewTab)
             }
             Task::SaveSet { idx, out, scale } => {
-                let Some(enc) = self.entries.get(idx).and_then(|e| e.file_dna.as_ref()).map(|f| f.enc.clone()) else { return };
+                let Some(enc) = self.entries.get(idx).and_then(|e| e.dataprint.as_ref()).map(|f| f.enc.clone()) else { return };
                 let title = format!("Saving the {} pictures of {}…", enc.parts.as_ref().map(|p| p.count()).unwrap_or(1), enc.name);
                 std::thread::spawn(move || {
-                    let result = crate::fileparts::save_set(&enc, &out, scale, Some(&p)).map(|files| {
+                    let result = crate::dataparts::save_set(&enc, &out, scale, Some(&p)).map(|files| {
                         let folder = files.first().and_then(|f| f.parent()).map(|d| d.display().to_string()).unwrap_or_default();
                         JobOut::Message(format!("Saved {} pictures in {folder}. Together they hold the whole {}. Keep them in one folder.", files.len(), if enc.folder.is_some() { "folder" } else { "file" }))
                     });
@@ -626,13 +626,13 @@ impl DnaApp {
                 std::thread::spawn(move || {
                     let result = if let Some(out) = deep {
                         let picture = visual.and_then(|v| match v {
-                            DeepVisual::Fingerprint(a, style, look) => crate::filedeep::fingerprint_visual(&a, style, look),
-                            DeepVisual::Image(art, look) => crate::filedeep::image_visual(art, look),
+                            DeepVisual::Digitalprint(a, style, look) => crate::dataprint_deep::digitalprint_visual(&a, style, look),
+                            DeepVisual::Image(art, look) => crate::dataprint_deep::image_visual(art, look),
                         });
-                        crate::filedeep::encode(&src, effort, &out, Some(&p), picture.as_ref()).map(|info| {
+                        crate::dataprint_deep::encode(&src, effort, &out, Some(&p), picture.as_ref()).map(|info| {
                             let pct = info.picture_bytes as f64 / info.original.max(1) as f64 * 100.0;
                             JobOut::Message(format!(
-                                "Saved {}: one DNA Deep picture, {} × {} pixels, {} ({pct:.0}% of {}). It holds the whole {}.",
+                                "Saved {}: one Deep Dataprint picture, {} × {} pixels, {} ({pct:.0}% of {}). It holds the whole {}.",
                                 out.display(),
                                 info.side,
                                 info.side,
@@ -642,7 +642,7 @@ impl DnaApp {
                             ))
                         })
                     } else if let Some(out) = set {
-                        crate::fileparts::encode_stream(&src, mode, effort, Some(&p), Some(out)).map(|enc| {
+                        crate::dataparts::encode_stream(&src, mode, effort, Some(&p), Some(out)).map(|enc| {
                             let n = enc.parts.as_ref().map(|p| p.count()).unwrap_or(1);
                             let dir = enc.parts.as_ref().and_then(|p| p.files.first()).and_then(|f| f.parent()).map(|d| d.display().to_string()).unwrap_or_default();
                             JobOut::Message(format!(
@@ -706,19 +706,26 @@ impl DnaApp {
                     }
                 }
             }
-            Ok(Ok(JobOut::FileDna(mode, enc, (w, h, rgba)))) => {
+            Ok(Ok(JobOut::Dataprint(mode, enc, (w, h, rgba)))) => {
                 let idx = job.idx;
                 self.job = None;
                 if let Some(e) = idx.and_then(|i| self.entries.get_mut(i)) {
+                    // Pixel looks show their pixels as crisp blocks; shapes are
+                    // drawn smoothly, like a Digitalprint.
+                    let opts = if mode.is_art() {
+                        TextureOptions { mipmap_mode: Some(egui::TextureFilter::Linear), ..TextureOptions::LINEAR }
+                    } else {
+                        TextureOptions::NEAREST
+                    };
                     let tex = ctx.load_texture(
-                        format!("filedna-{}-{}", mode.id(), e.analysis.hex()),
+                        format!("dataprint-{}-{}", mode.id(), e.analysis.hex()),
                         egui::ColorImage::from_rgba_unmultiplied([w, h], &rgba),
-                        TextureOptions::NEAREST,
+                        opts,
                     );
                     let msg = match &enc.preview_of {
                         Some(big) => format!(
                             "Preview ready: the first {} of {} ({}). The whole of it is packed when you save.",
-                            dna::human_size(filedna::PREVIEW_BYTES as u64),
+                            dna::human_size(dataprint::PREVIEW_BYTES as u64),
                             e.analysis.name,
                             dna::human_size(big.total)
                         ),
@@ -731,7 +738,7 @@ impl DnaApp {
                             dna::human_size(enc.picture_bytes)
                         ),
                     };
-                    e.file_dna = Some(FileView { mode, enc, tex });
+                    e.dataprint = Some(FileView { mode, enc, tex });
                     self.say(msg, pal().good);
                 }
             }
@@ -769,7 +776,7 @@ impl DnaApp {
         }
     }
 
-    /// Add a finished fingerprint to the collection and return its index.
+    /// Add a finished Digitalprint to the collection and return its index.
     /// Where it is shown is decided by [`Self::place`]. `quiet` skips the status message.
     #[allow(clippy::too_many_arguments)]
     fn add_entry(
@@ -812,7 +819,7 @@ impl DnaApp {
             style,
             style_thumbs: None,
             backdrop,
-            file_dna: None,
+            dataprint: None,
             file_thumbs: None,
             holds_file: false,
             open_group: usize::MAX,
@@ -826,19 +833,19 @@ impl DnaApp {
         } else if changed {
             self.say(format!("{name} has changed since it was last read: new DNA."), pal().accent_2);
         } else {
-            self.say(format!("Fingerprint ready for {name} ({}).", algo.label()), pal().good);
+            self.say(format!("Digitalprint ready for {name} ({}).", algo.label()), pal().good);
         }
         idx
     }
 
     fn open_file(&mut self, for_check: bool) {
-        if let Some(paths) = rfd::FileDialog::new().set_title("Choose files to fingerprint").pick_files() {
+        if let Some(paths) = rfd::FileDialog::new().set_title("Choose files to Digitalprint").pick_files() {
             self.open_paths(paths, for_check);
         }
     }
 
     fn open_folder(&mut self, for_check: bool) {
-        if let Some(paths) = rfd::FileDialog::new().set_title("Choose a folder or app to fingerprint").pick_folders() {
+        if let Some(paths) = rfd::FileDialog::new().set_title("Choose a folder or app to Digitalprint").pick_folders() {
             self.open_paths(paths, for_check);
         }
     }
@@ -879,7 +886,7 @@ impl DnaApp {
         let ext = opts.format.ext();
         let default = format!("{}.dna.{ext}", e.analysis.name);
         if let Some(mut path) = rfd::FileDialog::new()
-            .set_title("Save fingerprint picture")
+            .set_title("Save Digitalprint picture")
             .set_file_name(&default)
             .add_filter(opts.format.label(), &[ext])
             .save_file()
@@ -895,7 +902,7 @@ impl DnaApp {
     }
 
     fn load_check(&mut self, ctx: &egui::Context, path: PathBuf) {
-        match export::load_fingerprint(&path) {
+        match export::load_digitalprint(&path) {
             Ok(l) => {
                 let img = egui::ColorImage::from_rgba_unmultiplied([l.width, l.height], &l.rgba);
                 let tex = ctx.load_texture(
@@ -1004,7 +1011,7 @@ impl DnaApp {
                         (format!("Different DNA: {diff} of {} bases differ.", a.digest.len() * 4), pal().bad)
                     }
                 };
-                let items = [fingerprint_shown(ea, None), fingerprint_shown(eb, None)];
+                let items = [digitalprint_shown(ea, None), digitalprint_shown(eb, None)];
                 pressed = show_items_with_buttons(ui, rect, Some((&verdict, color)), &[], &items);
             }
             View::Check(c) => {
@@ -1014,12 +1021,12 @@ impl DnaApp {
                 let (verdict, color) = match (&status, against) {
                     (CheckStatus::NoDna, _) => ("This picture has no Zanbaq data inside, so it can't be checked.".to_string(), pal().bad),
                     (CheckStatus::NeedFile, _) => (
-                        format!("This is the saved fingerprint of \"{saved_label}\". Choose the file to check it against."),
+                        format!("This is the saved Digitalprint of \"{saved_label}\". Choose the file to check it against."),
                         pal().accent_ink,
                     ),
                     (CheckStatus::Working, Some(e)) => (format!("Checking {}…", e.analysis.name), pal().accent_ink),
                     (CheckStatus::Match(a), Some(e)) => {
-                        (format!("Match: this picture is the fingerprint of {} ({}).", e.analysis.name, a.label()), pal().good)
+                        (format!("Match: this picture is the Digitalprint of {} ({}).", e.analysis.name, a.label()), pal().good)
                     }
                     (CheckStatus::NoMatch, Some(e)) => (
                         format!("No match: {} doesn't have the content this picture was made from.", e.analysis.name),
@@ -1058,7 +1065,7 @@ impl DnaApp {
                         CheckStatus::Match(a) => Some(*a),
                         _ => c.candidates.iter().copied().find(|a| e.analysis.hash_of(*a).is_some()),
                     };
-                    items.push(fingerprint_shown(e, show_algo));
+                    items.push(digitalprint_shown(e, show_algo));
                 }
                 let buttons = [("Check against a file…", 1u8), ("Check against a folder or app…", 2u8)];
                 pressed = show_items_with_buttons(ui, rect, Some((&verdict, color)), &buttons, &items);
@@ -1102,7 +1109,7 @@ impl DnaApp {
             painter.text(
                 r.min + Vec2::new(72.0, 24.0 + title_h),
                 egui::Align2::LEFT_TOP,
-                // Small totals count steps (File DNA packing), big ones bytes read.
+                // Small totals count steps (Dataprint packing), big ones bytes read.
                 if total <= 64 {
                     format!("Step {} of {} · {:.0}%", done.min(total), total, frac * 100.0)
                 } else {
@@ -1149,7 +1156,7 @@ impl DnaApp {
         let ready = self.job.is_none()
             && self.queue.is_empty()
             && self.save_opened.map(|t| t.elapsed().as_secs_f32() > 0.6).unwrap_or(true)
-            && self.show_file_dna_on_start.is_none()
+            && self.show_dataprint_on_start.is_none()
             && !self.show_save_on_start
             && panels::menu_shot_settled()
             && self.probes.values().all(|p| p.lock().map(|g| g.is_some()).unwrap_or(true));
@@ -1185,7 +1192,7 @@ impl eframe::App for DnaApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
 
-        // Dropped files and folders. A dropped .png while checking is a saved fingerprint.
+        // Dropped files and folders. A dropped .png while checking is a saved Digitalprint.
         let dropped: Vec<PathBuf> = ctx.input(|i| {
             i.raw.dropped_files.iter().map(|f| f.path().to_path_buf()).filter(|p| !p.as_os_str().is_empty()).collect()
         });
@@ -1197,18 +1204,18 @@ impl eframe::App for DnaApp {
         if let Some(p) = self.pending_check.take() {
             self.load_check(&ctx, p);
         }
-        // Test hook: show the current item as File DNA straight away (used to picture it).
-        if let Some(m) = self.show_file_dna_on_start {
+        // Test hook: show the current item as Dataprint straight away (used to picture it).
+        if let Some(m) = self.show_dataprint_on_start {
             if let Some(i) = self.current.filter(|_| self.job.is_none() && self.queue.is_empty()) {
-                self.show_file_dna_on_start = None;
+                self.show_dataprint_on_start = None;
                 self.entries[i].holds_file = true;
-                self.queue.push_back(Task::FileDna { idx: i, mode: m });
+                self.queue.push_back(Task::Dataprint { idx: i, mode: m });
             }
         }
-        if self.show_save_on_start && self.current.is_some() && self.job.is_none() && self.queue.is_empty() && self.show_file_dna_on_start.is_none() {
+        if self.show_save_on_start && self.current.is_some() && self.job.is_none() && self.queue.is_empty() && self.show_dataprint_on_start.is_none() {
             self.show_save_on_start = false;
             if std::env::var_os("ZANBAQ_HOLDS").is_some() {
-                // For screenshots: the item's fingerprint as DNA Deep.
+                // For screenshots: the item's Digitalprint as Deep Dataprint.
                 if let Some(i) = self.current {
                     self.entries[i].holds_file = true;
                 }

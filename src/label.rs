@@ -10,7 +10,7 @@
 //
 // Commercial use is prohibited.
 
-//! Writing text (name, hash, date) under a saved fingerprint picture.
+//! Writing text (name, hash, date) under a saved Digitalprint picture.
 
 use crate::render::Art;
 use ab_glyph::{point, Font, FontRef, PxScale, ScaleFont};
@@ -154,7 +154,7 @@ pub fn layout(lines: &[Line], w: f32) -> (Vec<Laid>, f32, f32) {
     (laid, band, pad)
 }
 
-/// The fingerprint with a caption band underneath. Returns (width, height, rgba).
+/// The Digitalprint with a caption band underneath. Returns (width, height, rgba).
 pub fn with_caption(art: &Art, lines: &[Line]) -> (usize, usize, Vec<u8>) {
     let w = art.size;
     let (laid, band, pad) = layout(lines, w as f32);

@@ -10,7 +10,7 @@
 //
 // Commercial use is prohibited.
 
-//! Drawing the DNA fingerprint picture.
+//! Drawing the DNA Digitalprint picture.
 //!
 //! The picture is a round emblem made of layers, from the outside in:
 //! * Bit ring   – all 256 bits of the SHA-256 hash as bright/dim ticks.
@@ -19,7 +19,7 @@
 //!                so two different hashes can never give the same picture.
 //! * Spectrum   – how often each of the 256 byte values occurs.
 //! * Wave ring  – how "busy" each of 128 slices of the content is.
-//! * Ridges     – a fingerprint-like whorl whose shape comes from the hash and
+//! * Ridges     – a whorl of ridges whose shape comes from the hash and
 //!                whose ridge thickness follows the content.
 //! * Core       – a rosette whose petals and colours come from the hash.
 
@@ -100,6 +100,8 @@ pub(crate) struct Params {
     pub(crate) geo: crate::styles7::Geo,
     /// Shapes for the lily styles.
     pub(crate) lily: std::sync::OnceLock<crate::styles8::LilyGeo>,
+    /// Shapes for the Poly lily style.
+    pub(crate) poly: std::sync::OnceLock<crate::styles9::PolyGeo>,
     /// The item's size in bytes (the lilies' petal count comes from it).
     pub(crate) size: u64,
 }
@@ -107,6 +109,10 @@ pub(crate) struct Params {
 impl Params {
     pub(crate) fn geo(&self) -> &crate::styles7::Geo {
         &self.geo
+    }
+
+    pub(crate) fn poly(&self) -> &crate::styles9::PolyGeo {
+        self.poly.get_or_init(|| crate::styles9::geo(&self.bytes, self.bits.len().max(1)))
     }
 
     pub(crate) fn lily(&self) -> &crate::styles8::LilyGeo {
@@ -228,6 +234,7 @@ pub(crate) fn params(a: &Analysis) -> Params {
         title: crate::label::text_mask("Zanbaq", 120.0),
         geo,
         lily: std::sync::OnceLock::new(),
+        poly: std::sync::OnceLock::new(),
         size: a.size,
     }
 }
@@ -336,7 +343,7 @@ fn shade(p: &Params, u: f32, v: f32) -> [f32; 3] {
         return col;
     }
 
-    // Fingerprint ridges.
+    // The ridges.
     if r > 0.16 && r < 0.655 {
         let x = u - p.center.0;
         let y = v - p.center.1;
@@ -383,7 +390,7 @@ fn shade(p: &Params, u: f32, v: f32) -> [f32; 3] {
 /// Sizes offered for saved pictures (pixels per side).
 pub const EXPORT_SIZES: [usize; 6] = [256, 512, 1024, 2048, 4096, 8192];
 
-/// Draw the fingerprint for an item at the given size (square).
+/// Draw the Digitalprint for an item at the given size (square).
 pub fn render(a: &Analysis, size: usize) -> Art {
     render_with(a, size, None)
 }
@@ -393,7 +400,7 @@ pub fn render_with(a: &Analysis, size: usize, progress: Option<&Progress>) -> Ar
     render_opts(a, size, progress, false, Style::Classic)
 }
 
-/// Draw the fingerprint in a given visual style.
+/// Draw the Digitalprint in a given visual style.
 #[allow(dead_code)]
 pub fn render_style(a: &Analysis, size: usize, style: Style) -> Art {
     render_opts(a, size, None, false, style)
@@ -425,7 +432,7 @@ fn shade_clear(p: &Params, u: f32, v: f32) -> ([f32; 3], f32) {
     (c, a)
 }
 
-/// Draw the fingerprint; with `transparent`, everything outside the emblem is see-through.
+/// Draw the Digitalprint; with `transparent`, everything outside the emblem is see-through.
 pub fn render_opts(a: &Analysis, size: usize, progress: Option<&Progress>, transparent: bool, style: Style) -> Art {
     let p = params(a);
     if let Some(pr) = progress {

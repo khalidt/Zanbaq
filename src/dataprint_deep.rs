@@ -10,7 +10,7 @@
 //
 // Commercial use is prohibited.
 
-//! DNA Deep: Zanbaq's multi-channel encoding for big files, folders
+//! Deep Dataprint: Zanbaq's multi-channel encoding for big files, folders
 //! and apps, in ONE picture.
 //!
 //! A standard PNG with four 16-bit channels (red, green, blue, alpha), so
@@ -36,7 +36,7 @@
 //! name length u16, name.
 
 use crate::dna::Progress;
-use crate::filedna::{Effort, MAGIC};
+use crate::dataprint::{Effort, MAGIC};
 use crate::filepack::{Codec, Method};
 use sha2::{Digest, Sha256};
 use std::fs::File;
@@ -213,22 +213,22 @@ fn side_for(bytes: u64) -> usize {
     ((px as f64).sqrt().ceil() as usize).max(1).div_ceil(STEP) * STEP
 }
 
-/// The picture DNA Deep shows: drawn into the top `bits` of each 16-bit
+/// The picture Deep Dataprint shows: drawn into the top `bits` of each 16-bit
 /// channel (1-8; 4 looks clean, 3 a little grainy), with the data below.
 pub struct Visual {
     pub bits: u32,
     pub art: crate::render::Art,
 }
 
-pub const KEY_BITS: &str = "Zanbaq-Deep-Picture-Bits";
+pub const KEY_BITS: &str = "Zanbaq-Deep-Dataprint-Bits";
 
-/// How DNA Deep looks: how many top bits of each channel draw the picture.
+/// How Deep Dataprint looks: how many top bits of each channel draw the picture.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum DeepLook {
-    /// The fingerprint drawn cleanly (4 bits): about a third bigger.
+    /// The Digitalprint drawn cleanly (4 bits): about a third bigger.
     #[default]
     Sharp,
-    /// The fingerprint with a little grain (3 bits): about a quarter bigger.
+    /// The Digitalprint with a little grain (3 bits): about a quarter bigger.
     Light,
     /// Data only: the smallest picture, which looks like fine static.
     Data,
@@ -255,23 +255,23 @@ impl DeepLook {
 
     pub fn label(self) -> &'static str {
         match self {
-            DeepLook::Sharp => "Fingerprint, sharp",
-            DeepLook::Light => "Fingerprint, light",
+            DeepLook::Sharp => "Digitalprint, sharp",
+            DeepLook::Light => "Digitalprint, light",
             DeepLook::Data => "Data only",
         }
     }
 
     pub fn about(self) -> &'static str {
         match self {
-            DeepLook::Sharp => "Shows the item's fingerprint clearly; about a third bigger than data only.",
-            DeepLook::Light => "Shows the fingerprint with a fine grain; about a quarter bigger than data only.",
+            DeepLook::Sharp => "Shows the item's Digitalprint clearly; about a third bigger than data only.",
+            DeepLook::Light => "Shows the Digitalprint with a fine grain; about a quarter bigger than data only.",
             DeepLook::Data => "The smallest picture; it looks like fine static.",
         }
     }
 
     pub fn from_name(s: &str) -> Option<DeepLook> {
         match s.trim().to_ascii_lowercase().as_str() {
-            "sharp" | "vivid" | "fingerprint" => Some(DeepLook::Sharp),
+            "sharp" | "vivid" | "digitalprint" => Some(DeepLook::Sharp),
             "light" | "balanced" | "grain" => Some(DeepLook::Light),
             "data" | "none" | "static" | "plain" => Some(DeepLook::Data),
             _ => None,
@@ -279,13 +279,13 @@ impl DeepLook {
     }
 }
 
-/// A ready picture (e.g. a File DNA look) as what DNA Deep shows.
+/// A ready picture (e.g. a Dataprint look) as what Deep Dataprint shows.
 pub fn image_visual(art: crate::render::Art, look: DeepLook) -> Option<Visual> {
     (look != DeepLook::Data).then_some(Visual { bits: look.bits(), art })
 }
 
-/// The picture for a DNA Deep file: the item's fingerprint in `style`.
-pub fn fingerprint_visual(a: &crate::dna::Analysis, style: crate::styles::Style, look: DeepLook) -> Option<Visual> {
+/// The picture for a Deep Dataprint file: the item's Digitalprint in `style`.
+pub fn digitalprint_visual(a: &crate::dna::Analysis, style: crate::styles::Style, look: DeepLook) -> Option<Visual> {
     if look == DeepLook::Data {
         return None;
     }
@@ -404,7 +404,7 @@ impl Drop for TempFile {
     }
 }
 
-/// Pack a file, folder or app of any size into one DNA Deep picture at `out`.
+/// Pack a file, folder or app of any size into one Deep Dataprint picture at `out`.
 pub fn encode(path: &Path, effort: Effort, out: &Path, progress: Option<&Progress>, visual: Option<&Visual>) -> Result<DeepInfo, String> {
     let meta = std::fs::metadata(path).map_err(|e| format!("Can't open it: {e}"))?;
     let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "file".into());
@@ -488,15 +488,15 @@ pub fn encode(path: &Path, effort: Effort, out: &Path, progress: Option<&Progres
     let hex: String = sha.iter().map(|b| format!("{b:02x}")).collect();
     let kind = if plan.is_some() { "folder" } else { "file" };
     for (k, v) in [
-        (crate::filedna::KEY_FILEDNA, DEEP_VERSION.to_string()),
-        (crate::filedna::KEY_MODE, "deep".to_string()),
-        (crate::filedna::KEY_KIND, kind.to_string()),
+        (crate::dataprint::KEY_DATAPRINT, DEEP_VERSION.to_string()),
+        (crate::dataprint::KEY_MODE, "deep".to_string()),
+        (crate::dataprint::KEY_KIND, kind.to_string()),
         (crate::export::KEY_ALGO, "SHA-256".to_string()),
         (crate::export::KEY_HASH, hex.clone()),
         (crate::export::KEY_SHA256, hex),
         (crate::export::KEY_CREATED, chrono::Local::now().to_rfc3339()),
         (crate::export::KEY_VERSION, env!("CARGO_PKG_VERSION").to_string()),
-        ("Software", format!("Zanbaq v{} · DNA Deep", env!("CARGO_PKG_VERSION"))),
+        ("Software", format!("Zanbaq v{} · Deep Dataprint", env!("CARGO_PKG_VERSION"))),
         (KEY_BITS, vb.to_string()),
     ] {
         let mut body = k.as_bytes().to_vec();
@@ -594,7 +594,7 @@ pub fn encode(path: &Path, effort: Effort, out: &Path, progress: Option<&Progres
 
 // ---------------------------------------------------------------- reading
 
-/// Is this a DNA Deep picture? (A 16-bit RGBA PNG.)
+/// Is this a Deep Dataprint picture? (A 16-bit RGBA PNG.)
 pub fn is_deep(path: &Path) -> bool {
     let mut head = [0u8; 29];
     File::open(path).and_then(|mut f| f.read_exact(&mut head)).is_ok() && head.starts_with(b"\x89PNG") && &head[12..16] == b"IHDR" && head[24] == 16 && head[25] == 6
@@ -639,7 +639,7 @@ fn open_rows(path: &Path) -> Result<Rows<BufReader<File>>, String> {
     Ok(Rows { reader, row: Vec::new(), pos: 0, done: false })
 }
 
-/// A DNA Deep picture, opened (its header read).
+/// A Deep Dataprint picture, opened (its header read).
 pub struct DeepFile {
     pub path: PathBuf,
     pub name: String,

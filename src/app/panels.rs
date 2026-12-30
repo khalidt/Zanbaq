@@ -31,7 +31,7 @@ impl DnaApp {
             ui.vertical(|ui| {
                 ui.add_space(1.0);
                 ui.label(RichText::new("Zanbaq").size(20.0).strong().color(pal().text));
-                ui.label(RichText::new("The Visual Fingerprint of Digital Files").size(11.5).color(pal().muted));
+                ui.label(RichText::new("Visualizing the DNA of the Digital World.").size(11.5).color(pal().muted));
             });
             ui.add_space(8.0);
             pill(ui, &format!("v{VERSION}"), pal().accent_ink);
@@ -47,20 +47,20 @@ impl DnaApp {
                 ui.add_space(6.0);
                 let before = self.settings.default_algo;
                 algo_combo(ui, "default_algo", &mut self.settings.default_algo, 140.0)
-                    .on_hover_text("The hash type used for new fingerprints. Your choice is remembered.");
+                    .on_hover_text("The hash type used for new Digitalprints. Your choice is remembered.");
                 ui.label(RichText::new("Default hash").size(12.0).color(pal().muted));
                 if self.settings.default_algo != before {
                     self.save_settings();
-                    let msg = format!("New fingerprints will use {}.", self.settings.default_algo.label());
+                    let msg = format!("New Digitalprints will use {}.", self.settings.default_algo.label());
                     self.say(msg, pal().accent_ink);
                 }
             });
         });
     }
 
-    /// "Create Zanbaq": choose a file, or a folder or app, to make its image.
+    /// "Create Fileprint": choose a file, or a folder or app, to make its image.
     pub(super) fn create_button(&mut self, ui: &mut egui::Ui, min: Vec2) {
-        let resp = icon_button(ui, Glyph::Create, "Create Zanbaq", true, min)
+        let resp = icon_button(ui, Glyph::Create, "Create Fileprint", true, min)
             .on_hover_text("Select a file, folder, or application to generate its Zanbaq image\nFile, folder or app → Image");
         let mut pick = None;
         let cmd = if cfg!(target_os = "macos") { "⌘O" } else { "Ctrl+O" };
@@ -85,10 +85,10 @@ impl DnaApp {
         }
     }
 
-    /// "Recover from Zanbaq": open a saved image and get back the original
-    /// (File DNA) or check a file against its hash (fingerprint).
+    /// "Recover from Fileprint": open a saved image and get back the original
+    /// (Dataprint) or check a file against its hash (Digitalprint).
     pub(super) fn recover_button(&mut self, ui: &mut egui::Ui, min: Vec2) {
-        let resp = icon_button(ui, Glyph::Recover, "Recover from Zanbaq", false, min)
+        let resp = icon_button(ui, Glyph::Recover, "Recover from Fileprint", false, min)
             .on_hover_text("Open a previously saved Zanbaq image to extract the original file or its hash.\nImage → File or hash");
         if resp.clicked() {
             let ctx = ui.ctx().clone();
@@ -124,7 +124,7 @@ impl DnaApp {
                 ui.add(
                     egui::Label::new(
                         RichText::new(
-                            "Choose Create Zanbaq, or drop a file, folder or app here. Zanbaq reads every byte and draws a picture \
+                            "Choose Create Fileprint, or drop a file, folder or app here. Zanbaq reads every byte and draws a picture \
                              that belongs to that exact content and nothing else.",
                         )
                         .color(pal().muted),
@@ -140,20 +140,20 @@ impl DnaApp {
         let mut redraw: Option<Algo> = None;
         let mut restyle: Option<Style> = None;
         let mut make_default = false;
-        let mut file_mode: Option<crate::filedna::Mode> = None;
-        let mut file_pack: Option<crate::filedna::Effort> = None;
+        let mut file_mode: Option<crate::dataprint::Mode> = None;
+        let mut file_pack: Option<crate::dataprint::Effort> = None;
         let mut set_holds: Option<bool> = None;
         let mut opened_group: Option<usize> = None;
         // Small previews of this item in every style, made the first time they're needed.
         if self.entries[i].file_thumbs.is_none() {
             let a = &self.entries[i].analysis;
             let ctx = ui.ctx().clone();
-            let thumbs = crate::filedna::Mode::ALL
+            let thumbs = crate::dataprint::Mode::ALL
                 .iter()
                 .map(|m| {
-                    let rgba = crate::filedna::sample(*m, &a.digest, 112);
+                    let rgba = crate::dataprint::sample(*m, &a.digest, 112);
                     ctx.load_texture(
-                        format!("filedna-thumb-{}-{}", m.id(), a.hex()),
+                        format!("dataprint-thumb-{}-{}", m.id(), a.hex()),
                         egui::ColorImage::from_rgba_unmultiplied([112, 112], &rgba),
                         TextureOptions::NEAREST,
                     )
@@ -228,8 +228,8 @@ impl DnaApp {
                 ui.add_space(2.0);
                 ui.horizontal(|ui| {
                     for (on_file, label, tip) in [
-                        (false, "Fingerprint".to_string(), "A small picture drawn from the hash: it identifies the item, but can't rebuild it"),
-                        (true, format!("Whole {what}"), "The picture holds the whole item: Recover gives it back exactly"),
+                        (false, "Digitalprint".to_string(), "A small picture drawn from the hash: it identifies the item, but can't rebuild it"),
+                        (true, "Dataprint".to_string(), "The picture holds the item's actual data: Recover gives it back exactly"),
                     ] {
                         let on = holds == on_file;
                         let b = egui::Button::new(RichText::new(label).size(12.5).color(if on { pal().on_accent } else { pal().text }))
@@ -254,21 +254,21 @@ impl DnaApp {
                 ui.horizontal(|ui| {
                     step(ui, "2", "Choose a style");
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        if e.file_dna.is_none() {
+                        if e.dataprint.is_none() {
                             if e.style == default_style {
                                 ui.label(RichText::new("Default for new items").size(11.0).color(pal().muted));
-                            } else if ui.add(small_button("Make default")).on_hover_text("Draw new fingerprints in this style").clicked() {
+                            } else if ui.add(small_button("Make default")).on_hover_text("Draw new Digitalprints in this style").clicked() {
                                 make_default = true;
                             }
                         }
                     });
                 });
                 // What is chosen now, in one line.
-                let (chosen, about) = match (&e.file_dna, holds) {
+                let (chosen, about) = match (&e.dataprint, holds) {
                     (Some(f), _) => (f.mode.label().to_string(), f.mode.about().to_string()),
                     (None, true) => (
-                        format!("{} (DNA Deep)", e.style.label()),
-                        format!("Shows this fingerprint and holds the whole {what} in its colour channels."),
+                        format!("{} (Deep Dataprint)", e.style.label()),
+                        format!("Shows this Digitalprint and holds the whole {what} in its colour channels."),
                     ),
                     (None, false) => (e.style.label().to_string(), e.style.about().to_string()),
                 };
@@ -310,17 +310,17 @@ impl DnaApp {
                     );
                     resp.on_hover_text(tip).clicked() && !selected
                 };
-                // The fingerprint styles: every one works both ways (as a
-                // fingerprint, or as DNA Deep holding the whole item).
-                let mut fingerprint_grid = |ui: &mut egui::Ui| {
+                // The Digitalprint styles: every one works both ways (as a
+                // Digitalprint, or as Deep Dataprint holding the whole item).
+                let mut digitalprint_grid = |ui: &mut egui::Ui| {
                     let side = side_in(ui);
                     for (r, row) in Style::ALL.chunks(4).enumerate() {
                         ui.horizontal(|ui| {
                             ui.spacing_mut().item_spacing.x = gap;
                             for (c, st) in row.iter().enumerate() {
-                                let selected = *st == e.style && e.file_dna.is_none();
+                                let selected = *st == e.style && e.dataprint.is_none();
                                 let tip = if holds {
-                                    format!("{}\n{}\nAs DNA Deep: shows this fingerprint and holds the whole {what}.", st.label(), st.about())
+                                    format!("{}\n{}\nAs Deep Dataprint: shows this Digitalprint and holds the whole {what}.", st.label(), st.about())
                                 } else {
                                     format!("{}\n{}", st.label(), st.about())
                                 };
@@ -332,22 +332,22 @@ impl DnaApp {
                     }
                 };
                 if !holds {
-                    // A fingerprint can only use the fingerprint styles, so
+                    // A Digitalprint can only use the Digitalprint styles, so
                     // only they are shown.
-                    fingerprint_grid(ui);
+                    digitalprint_grid(ui);
                     ui.add_space(4.0);
                     ui.label(
-                        RichText::new(format!("More styles (art shapes, digital signal, pixel looks) are under \"Whole {what}\": they hold the item itself."))
+                        RichText::new(format!("More styles (art shapes, digital signal, pixel looks) are under \"Dataprint\": they hold the item itself."))
                             .size(11.0)
                             .color(pal().muted),
                     );
                 } else {
                     // Every style that can hold the whole item, in groups;
                     // the group with the current choice starts open.
-                    let signal = crate::filedna::Mode::signal();
-                    let shapes = crate::filedna::Mode::shapes();
-                    let current = e.file_dna.as_ref().map(|f| f.mode);
-                    let group_of = |m: crate::filedna::Mode| {
+                    let signal = crate::dataprint::Mode::signal();
+                    let shapes = crate::dataprint::Mode::shapes();
+                    let current = e.dataprint.as_ref().map(|f| f.mode);
+                    let group_of = |m: crate::dataprint::Mode| {
                         if shapes.contains(&m) {
                             1
                         } else if signal.contains(&m) {
@@ -362,21 +362,21 @@ impl DnaApp {
                         opened_group = Some(open_group);
                         open_group
                     });
-                    egui::CollapsingHeader::new(RichText::new(format!("Fingerprint styles · {} · as DNA Deep", Style::ALL.len())).strong().color(pal().text))
-                        .id_salt("g-fingerprint")
+                    egui::CollapsingHeader::new(RichText::new(format!("Digitalprint styles · {} · as Deep Dataprint", Style::ALL.len())).strong().color(pal().text))
+                        .id_salt("g-Digitalprint")
                         .open(force.map(|g| g == 0))
                         .show(ui, |ui| {
-                            ui.label(RichText::new(format!("The picture shows the fingerprint; its colour channels hold the whole {what}.")).size(11.0).color(pal().muted));
-                            fingerprint_grid(ui);
+                            ui.label(RichText::new(format!("The picture shows the Digitalprint; its colour channels hold the whole {what}.")).size(11.0).color(pal().muted));
+                            digitalprint_grid(ui);
                         });
-                    let groups: [(usize, &str, &str, &[crate::filedna::Mode]); 3] = [
+                    let groups: [(usize, &str, &str, &[crate::dataprint::Mode]); 3] = [
                         (1, "Art shapes", "the item drawn as a planet, an eye, a maze, a mandala…", &shapes),
                         (2, "Digital signal", "circuits, chips, scopes and screens", &signal),
-                        (3, "Pixel looks", "the item's bytes as coloured pixels, smallest pictures", crate::filedna::Mode::classic()),
+                        (3, "Pixel looks", "the item's bytes as coloured pixels, smallest pictures", crate::dataprint::Mode::classic()),
                     ];
                     for (g, title, blurb, group) in groups {
                         egui::CollapsingHeader::new(RichText::new(format!("{title} · {}", group.len())).strong().color(pal().text))
-                            .id_salt(("g-filedna", g))
+                            .id_salt(("g-dataprint", g))
                             .open(force.map(|f| f == g))
                             .show(ui, |ui| {
                                 ui.label(RichText::new(blurb).size(11.0).color(pal().muted));
@@ -385,7 +385,7 @@ impl DnaApp {
                                     ui.horizontal(|ui| {
                                         ui.spacing_mut().item_spacing.x = gap;
                                         for m in row.iter() {
-                                            let k = crate::filedna::Mode::ALL.iter().position(|x| x == m).unwrap_or(0);
+                                            let k = crate::dataprint::Mode::ALL.iter().position(|x| x == m).unwrap_or(0);
                                             let selected = current == Some(*m);
                                             let tip = format!("{}\n{}", m.label(), m.about());
                                             if tile(ui, side, &file_thumbs[k], m.label(), tip, selected) {
@@ -399,7 +399,7 @@ impl DnaApp {
                     ui.add_space(10.0);
                     step(ui, "3", "Packing");
                     ui.horizontal(|ui| {
-                        for eff in crate::filedna::Effort::ALL {
+                        for eff in crate::dataprint::Effort::ALL {
                             let on = self.settings.file_pack == eff;
                             let b = egui::Button::new(RichText::new(eff.label()).size(12.0).color(if on && is_light() { Color32::WHITE } else if on { pal().on_accent } else { pal().text }))
                                 .fill(if on { pal().accent_2 } else { pal().card_hi })
@@ -418,7 +418,7 @@ impl DnaApp {
                         );
                     }
                 }
-                if let Some(f) = &e.file_dna {
+                if let Some(f) = &e.dataprint {
                     let enc = &f.enc;
                     ui.add_space(6.0);
                     egui::Grid::new("fdna").num_columns(2).spacing([10.0, 3.0]).show(ui, |ui| {
@@ -467,7 +467,7 @@ impl DnaApp {
                     ui.label(RichText::new("Redraw with").size(12.0).color(pal().muted));
                     let mut pick = a.algo;
                     algo_combo(ui, "redraw_algo", &mut pick, 140.0)
-                        .on_hover_text("Make this item's fingerprint again with another hash type");
+                        .on_hover_text("Make this item's Digitalprint again with another hash type");
                     if pick != a.algo {
                         redraw = Some(pick);
                     }
@@ -515,7 +515,7 @@ impl DnaApp {
             });
 
             ui.add_space(10.0);
-            let save_label = if self.entries[i].holds_file { "Save picture with the whole item…" } else { "Save fingerprint picture…" };
+            let save_label = if self.entries[i].holds_file { "Save picture with the whole item…" } else { "Save Digitalprint picture…" };
             if ui.add(primary_button(save_label).min_size(Vec2::new(0.0, 32.0))).clicked() {
                 save = true;
             }
@@ -558,7 +558,7 @@ impl DnaApp {
         }
         if let Some(style) = restyle {
             let e = &mut self.entries[i];
-            e.file_dna = None;
+            e.dataprint = None;
             if style != e.style {
                 self.queue.push_back(Task::Restyle { idx: i, style });
             }
@@ -570,29 +570,29 @@ impl DnaApp {
             let e = &mut self.entries[i];
             e.holds_file = h;
             if !h {
-                // Back to the fingerprint: a File DNA look can't be a fingerprint.
-                e.file_dna = None;
+                // Back to the Digitalprint: a Dataprint look can't be a Digitalprint.
+                e.dataprint = None;
             }
         }
         if let Some(eff) = file_pack {
             self.settings.file_pack = eff;
             self.save_settings();
-            if let Some(f) = &self.entries[i].file_dna {
+            if let Some(f) = &self.entries[i].dataprint {
                 let mode = f.mode;
-                self.queue.push_back(Task::FileDna { idx: i, mode });
+                self.queue.push_back(Task::Dataprint { idx: i, mode });
             }
         }
         if let Some(mode) = file_mode {
-            // File DNA looks always hold the whole item.
+            // Dataprint looks always hold the whole item.
             self.entries[i].holds_file = true;
             self.settings.file_mode = mode;
             self.save_settings();
-            self.queue.push_back(Task::FileDna { idx: i, mode });
+            self.queue.push_back(Task::Dataprint { idx: i, mode });
         }
         if make_default {
             self.settings.style = self.entries[i].style;
             self.save_settings();
-            let msg = format!("New fingerprints will be drawn in the {} style.", self.settings.style.label());
+            let msg = format!("New Digitalprints will be drawn in the {} style.", self.settings.style.label());
             self.say(msg, pal().accent_ink);
         }
         if let Some(algo) = redraw {
@@ -610,7 +610,7 @@ impl DnaApp {
     pub(super) fn collection(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
             ui.label(RichText::new("COLLECTION").size(11.0).color(pal().muted).strong());
-            ui.label(RichText::new(format!("{} fingerprint(s) this session", self.entries.len())).size(11.0).color(pal().muted));
+            ui.label(RichText::new(format!("{} Fileprint(s) this session", self.entries.len())).size(11.0).color(pal().muted));
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 if !self.entries.is_empty() && ui.add(small_button("Clear")).clicked() {
                     if let Some(job) = &self.job {
@@ -624,7 +624,7 @@ impl DnaApp {
         });
         ui.add_space(4.0);
         if self.entries.is_empty() {
-            ui.label(RichText::new("Fingerprints you make appear here. Pick two to compare them.").color(pal().muted));
+            ui.label(RichText::new("Digitalprints you make appear here. Pick two to compare them.").color(pal().muted));
             return;
         }
         let mut select: Option<usize> = None;
@@ -682,7 +682,7 @@ impl DnaApp {
                                     if self.current.is_some() && !selected {
                                         if ui
                                             .add(small_button(if compared { "Comparing" } else { "Compare" }))
-                                            .on_hover_text("Compare with the fingerprint on screen, in a new tab")
+                                            .on_hover_text("Compare with the Digitalprint on screen, in a new tab")
                                             .clicked()
                                         {
                                             compare = Some(i);
@@ -737,8 +737,8 @@ impl DnaApp {
             });
     }
 
-    /// Saving a fingerprint style that holds the whole item: a DNA Deep
-    /// picture showing the fingerprint, with the item in its colour channels.
+    /// Saving a Digitalprint style that holds the whole item: a Deep Dataprint
+    /// picture showing the Digitalprint, with the item in its colour channels.
     fn save_deep_window(&mut self, ctx: &egui::Context, i: usize) {
         let mut open = self.show_save;
         let mut go = false;
@@ -749,28 +749,28 @@ impl DnaApp {
         let (deep_sizes, deep_exact): (Vec<Option<Result<u64, String>>>, bool) = {
             let e = &self.entries[i];
             let (a, style, effort) = (e.analysis.clone(), e.style, self.settings.file_pack);
-            let exact = e.analysis.size <= crate::filedna::BIG;
+            let exact = e.analysis.size <= crate::dataprint::BIG;
             let mut v = Vec::new();
-            for l in crate::filedeep::DeepLook::ALL {
+            for l in crate::dataprint_deep::DeepLook::ALL {
                 let key = format!("deep|{}|{}|{}|{:?}", a.hex(), style.id(), l.id(), effort);
                 let a = a.clone();
                 v.push(self.probe(ctx, key, move || {
                     Box::new(move || {
                         if exact {
                             let tmp = probe_path("png");
-                            let pic = crate::filedeep::fingerprint_visual(&a, style, l);
-                            let r = crate::filedeep::encode(&a.path, effort, &tmp, None, pic.as_ref()).map(|i| i.picture_bytes);
+                            let pic = crate::dataprint_deep::digitalprint_visual(&a, style, l);
+                            let r = crate::dataprint_deep::encode(&a.path, effort, &tmp, None, pic.as_ref()).map(|i| i.picture_bytes);
                             let _ = std::fs::remove_file(&tmp);
                             r
                         } else {
-                            crate::filedna::estimate_packed(&a.path).map(|(_, est)| est * 16 / (16 - l.bits()) as u64)
+                            crate::dataprint::estimate_packed(&a.path).map(|(_, est)| est * 16 / (16 - l.bits()) as u64)
                         }
                     })
                 }));
             }
             (v, exact)
         };
-        egui::Window::new("Save DNA Deep picture")
+        egui::Window::new("Save Deep Dataprint picture")
             .open(&mut open)
             .collapsible(false)
             .resizable(false)
@@ -788,7 +788,7 @@ impl DnaApp {
                 ui.add(
                     egui::Label::new(
                         RichText::new(format!(
-                            "One PNG that shows this fingerprint and holds the whole {what} in its colour channels (four 16-bit channels: the top bits draw \
+                            "One PNG that shows this Digitalprint and holds the whole {what} in its colour channels (four 16-bit channels: the top bits draw \
                              the picture, the rest hold the packed {what}). Recover gives back the exact {what}."
                         ))
                         .size(11.5)
@@ -804,13 +804,13 @@ impl DnaApp {
                 };
                 ui.label(RichText::new("Looks like").color(pal().text));
                 ui.horizontal(|ui| {
-                    for (k, l) in crate::filedeep::DeepLook::ALL.iter().enumerate() {
+                    for (k, l) in crate::dataprint_deep::DeepLook::ALL.iter().enumerate() {
                         ui.radio_value(&mut look, *l, format!("{} · {}", l.label(), size_txt(k))).on_hover_text(l.about());
                     }
                 });
                 ui.label(RichText::new(look.about()).size(11.0).color(pal().muted));
                 ui.add_space(6.0);
-                let k = crate::filedeep::DeepLook::ALL.iter().position(|l| *l == look).unwrap_or(0);
+                let k = crate::dataprint_deep::DeepLook::ALL.iter().position(|l| *l == look).unwrap_or(0);
                 Self::size_block(
                     ui,
                     e.analysis.size,
@@ -841,8 +841,8 @@ impl DnaApp {
         if go {
             let e = &self.entries[i];
             let Some(path) = rfd::FileDialog::new()
-                .set_title("Save the DNA Deep picture")
-                .set_file_name(format!("{}.dnadeep.png", e.analysis.name))
+                .set_title("Save the Deep Dataprint picture")
+                .set_file_name(format!("{}.deep-dataprint.png", e.analysis.name))
                 .add_filter("PNG picture", &["png"])
                 .save_file()
             else {
@@ -855,13 +855,13 @@ impl DnaApp {
                 effort: self.settings.file_pack,
                 deep: Some(out),
                 set: None,
-                visual: Some(DeepVisual::Fingerprint(e.analysis.clone(), e.style, look)),
+                visual: Some(DeepVisual::Digitalprint(e.analysis.clone(), e.style, look)),
             };
             self.queue.push_back(task);
         }
     }
 
-    /// Saving a big file: everything is packed now, as one DNA Deep picture
+    /// Saving a big file: everything is packed now, as one Deep Dataprint picture
     /// or (optionally) a set of pictures in the chosen look.
     fn save_big_window(&mut self, ctx: &egui::Context, i: usize) {
         let mut open = self.show_save;
@@ -870,7 +870,7 @@ impl DnaApp {
         let mut split = self.settings.big_split;
         let mut svg = self.settings.file_svg;
         let mut look = self.settings.deep_look;
-        egui::Window::new("Save File DNA")
+        egui::Window::new("Save Dataprint")
             .open(&mut open)
             .collapsible(false)
             .resizable(false)
@@ -878,7 +878,7 @@ impl DnaApp {
             .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
             .show(ctx, |ui| {
                 let e = &self.entries[i];
-                let Some(f) = &e.file_dna else { return };
+                let Some(f) = &e.dataprint else { return };
                 let Some(big) = &f.enc.preview_of else { return };
                 let what = if f.enc.folder.is_some() { "folder" } else { "file" };
                 ui.label(RichText::new(format!("{} · {}", e.analysis.name, dna::human_size(big.total))).strong().color(pal().text));
@@ -893,17 +893,17 @@ impl DnaApp {
                 );
                 ui.add_space(8.0);
                 // Estimated sizes of each option, from the packed estimate.
-                let deep_of = |l: crate::filedeep::DeepLook| (big.estimate as f64 * 16.0 / (16 - l.bits()) as f64) as u64;
+                let deep_of = |l: crate::dataprint_deep::DeepLook| (big.estimate as f64 * 16.0 / (16 - l.bits()) as f64) as u64;
                 let bytes_px = 8.0 * (16 - look.bits()) as f64 / 16.0;
                 let side = ((big.estimate as f64 / bytes_px).sqrt().ceil() as usize).div_ceil(64) * 64;
                 let deep_size = deep_of(look);
                 let set_size = |svg: bool| if svg { big.estimate * 4 / 3 } else { big.estimate };
-                ui.radio_value(&mut split, false, RichText::new("One picture: DNA Deep (multi-channel)").color(pal().text));
+                ui.radio_value(&mut split, false, RichText::new("One picture: Deep Dataprint (multi-channel)").color(pal().text));
                 ui.label(
                     RichText::new(format!(
                         "    Four 16-bit colour channels in every pixel: about {side} × {side} pixels, about {} in one PNG. {}",
                         size_words(deep_size, big.total, what),
-                        if side > crate::filedna::MAX_SIDE { "Over 16384 pixels some viewers can't show it, but it still recovers." } else { "" }
+                        if side > crate::dataprint::MAX_SIDE { "Over 16384 pixels some viewers can't show it, but it still recovers." } else { "" }
                     ))
                     .size(11.0)
                     .color(pal().muted),
@@ -911,18 +911,18 @@ impl DnaApp {
                 if !split {
                     ui.horizontal(|ui| {
                         ui.label(RichText::new("    Looks like").color(pal().text));
-                        for l in crate::filedeep::DeepLook::ALL {
+                        for l in crate::dataprint_deep::DeepLook::ALL {
                             ui.radio_value(&mut look, l, format!("{} · about {}", l.label(), short_size(deep_of(l)))).on_hover_text(l.about());
                         }
                     });
                     ui.label(
-                        RichText::new(format!("    The picture shows the {} look, as on screen. {}", f.mode.label(), look.about().replace("fingerprint", "picture")))
+                        RichText::new(format!("    The picture shows the {} look, as on screen. {}", f.mode.label(), look.about().replace("digitalprint", "picture")))
                             .size(11.0)
                             .color(pal().muted),
                     );
                 }
                 ui.add_space(4.0);
-                let per = crate::filedna::part_cap(f.mode) as u64;
+                let per = crate::dataprint::part_cap(f.mode) as u64;
                 let n = big.estimate.div_ceil(per).max(1);
                 ui.radio_value(&mut split, true, RichText::new(format!("A set of pictures in the {} look", f.mode.label())).color(pal().text));
                 ui.label(
@@ -970,14 +970,14 @@ impl DnaApp {
             self.settings.save();
         }
         if go {
-            let Some(f) = &self.entries[i].file_dna else { return };
+            let Some(f) = &self.entries[i].dataprint else { return };
             let Some(big) = f.enc.preview_of.clone() else { return };
             let (mode, effort) = (f.mode, f.enc.effort);
             let name = self.entries[i].analysis.name.clone();
             let ext = if split && svg { "svg" } else { "png" };
             let Some(path) = rfd::FileDialog::new()
-                .set_title(if split { "Save the File DNA pictures (numbered part001, part002…)" } else { "Save the DNA Deep picture" })
-                .set_file_name(format!("{name}.filedna.{ext}"))
+                .set_title(if split { "Save the Dataprint pictures (numbered part001, part002…)" } else { "Save the Deep Dataprint picture" })
+                .set_file_name(format!("{name}.dataprint.{ext}"))
                 .add_filter(if ext == "svg" { "SVG picture" } else { "PNG picture" }, &[ext])
                 .save_file()
             else {
@@ -986,11 +986,11 @@ impl DnaApp {
             let has_ext = path.extension().map(|x| x.eq_ignore_ascii_case(ext)).unwrap_or(false);
             let task = if split {
                 let base = if has_ext { path.with_extension("") } else { path };
-                Task::SaveBig { src: big.path, mode, effort, deep: None, set: Some(crate::fileparts::PartOut { base, svg }), visual: None }
+                Task::SaveBig { src: big.path, mode, effort, deep: None, set: Some(crate::dataparts::PartOut { base, svg }), visual: None }
             } else {
                 let out = if has_ext { path } else { path.with_extension("png") };
-                // DNA Deep shows what is on screen: this File DNA look.
-                let (w, _, rgba) = crate::filedna::preview(&f.enc, 2048);
+                // Deep Dataprint shows what is on screen: this Dataprint look.
+                let (w, _, rgba) = crate::dataprint::preview(&f.enc, 2048);
                 let art = crate::render::Art { size: w, rgba };
                 Task::SaveBig { src: big.path, mode, effort, deep: Some(out), set: None, visual: Some(DeepVisual::Image(art, look)) }
             };
@@ -998,9 +998,9 @@ impl DnaApp {
         }
     }
 
-    /// Saving a File DNA picture: the exact PNG, at its own size or enlarged
+    /// Saving a Dataprint picture: the exact PNG, at its own size or enlarged
     /// 2×, 4× or 8× (each pixel a block, so it can still be recovered).
-    fn save_file_dna_window(&mut self, ctx: &egui::Context, i: usize) {
+    fn save_dataprint_window(&mut self, ctx: &egui::Context, i: usize) {
         let mut open = self.show_save;
         let mut go = false;
         let mut cancel = false;
@@ -1008,9 +1008,9 @@ impl DnaApp {
         let mut svg = self.settings.file_svg;
         // The exact size of the picture at every scale, for the file type chosen.
         let mut sizes: Vec<Option<Result<u64, String>>> = Vec::new();
-        if let Some(enc) = self.entries[i].file_dna.as_ref().map(|f| f.enc.clone()) {
+        if let Some(enc) = self.entries[i].dataprint.as_ref().map(|f| f.enc.clone()) {
             let fmt_svg = self.settings.file_svg;
-            for k in crate::filedna::SCALES {
+            for k in crate::dataprint::SCALES {
                 if enc.parts.is_some() {
                     // A set: its pictures as made (an SVG of each is a third bigger).
                     let n = enc.picture_bytes;
@@ -1028,7 +1028,7 @@ impl DnaApp {
                 }));
             }
         }
-        egui::Window::new("Save File DNA picture")
+        egui::Window::new("Save Dataprint picture")
             .open(&mut open)
             .collapsible(false)
             .resizable(false)
@@ -1036,86 +1036,112 @@ impl DnaApp {
             .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
             .show(ctx, |ui| {
                 let e = &self.entries[i];
-                let Some(f) = &e.file_dna else { return };
+                let Some(f) = &e.dataprint else { return };
                 let enc = &f.enc;
                 let what = if enc.folder.is_some() { "folder" } else { "file" };
-                let size_of = |k: usize| sizes.get(crate::filedna::SCALES.iter().position(|x| *x == k).unwrap_or(0)).cloned().flatten();
+                let size_of = |k: usize| sizes.get(crate::dataprint::SCALES.iter().position(|x| *x == k).unwrap_or(0)).cloned().flatten();
                 let words = |k: usize| match size_of(k) {
                     Some(Ok(n)) => size_words(n, enc.original, what),
                     Some(Err(_)) => "too big for this picture".to_string(),
                     None => "working out…".to_string(),
                 };
-                ui.label(RichText::new(format!("{} · {}", e.analysis.name, f.mode.label())).strong().color(pal().text));
-                ui.add_space(4.0);
-                egui::Grid::new("fdna_facts").num_columns(2).spacing([12.0, 4.0]).show(ui, |ui| {
-                    let what = match &enc.folder {
-                        Some(f) => ("Folder", format!("{} · {}", dna::human_size(enc.original), f.describe())),
-                        None => ("File", dna::human_size(enc.original)),
-                    };
-                    for (k, v) in [
-                        what,
-                        ("Pixels", match &enc.parts {
-                            Some(p) => format!("{} pictures · first {} × {}", p.count(), enc.width, enc.height),
-                            None => format!("{} × {}", enc.width, enc.height),
-                        }),
-                        ("Packing", enc.method.label().to_string()),
-                        ("Checks", "CRC-32 and SHA-256".to_string()),
-                    ] {
-                        ui.label(RichText::new(k).color(pal().muted));
-                        ui.label(RichText::new(v).color(pal().text));
-                        ui.end_row();
-                    }
-                });
-                ui.add_space(8.0);
+                // Laid out like the Digitalprint save window: file type, size,
+                // preview, then what the picture holds and how big it is.
+                ui.label(RichText::new("File type").color(pal().text));
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new("File type").color(pal().text));
                     ui.radio_value(&mut svg, false, "PNG picture");
-                    ui.radio_value(&mut svg, true, "SVG picture");
+                    ui.radio_value(&mut svg, true, "SVG vector picture");
                 });
-                ui.add_space(4.0);
+                ui.add(
+                    egui::Label::new(
+                        RichText::new(if svg {
+                            "The SVG carries the exact PNG inside (about a third bigger) and shows it at the size you pick."
+                        } else {
+                            "PNG works everywhere. A Dataprint holds the whole item, so its size follows the item, not the picture size."
+                        })
+                        .size(11.0)
+                        .color(pal().muted),
+                    )
+                    .wrap(),
+                );
+                ui.add_space(6.0);
                 // A set's PNGs are saved as made; an SVG can still show them bigger.
                 let max = if enc.parts.is_some() && !svg { 1 } else { enc.max_scale() };
                 scale = scale.min(max);
-                if let Some(p) = &enc.parts {
-                    ui.label(
-                        RichText::new(format!(
-                            "This is too big for one picture, so it is a set of {} pictures. All of them are saved together; keep them in one folder to recover it.",
-                            p.count()
-                        ))
-                        .size(11.5)
-                        .color(pal().accent_2),
-                    );
-                    ui.add_space(4.0);
-                }
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new("Picture scale").color(pal().text));
-                    egui::ComboBox::from_id_salt("fdna_scale")
-                        .selected_text(format!("{scale}× · {0} × {0} px", enc.width * scale))
-                        .width(300.0)
-                        .show_ui(ui, |ui| {
-                            for k in crate::filedna::SCALES {
-                                let text = if k == 1 {
-                                    format!("1× · {0} × {0} px · {1}", enc.width, words(k))
-                                } else {
-                                    format!("{k}× · {0} × {0} px · {1}", enc.width * k, words(k))
-                                };
-                                ui.add_enabled_ui(k <= max, |ui| {
-                                    ui.selectable_value(&mut scale, k, text);
-                                });
-                            }
-                        });
+                    ui.label(RichText::new("Size").color(pal().text));
+                    let name = |k: usize| {
+                        let px = enc.width * k;
+                        if k == 1 { format!("{px} × {px} · own size") } else { format!("{px} × {px} · {k}× enlarged") }
+                    };
+                    egui::ComboBox::from_id_salt("fdna_scale").selected_text(name(scale)).width(200.0).show_ui(ui, |ui| {
+                        for k in crate::dataprint::SCALES {
+                            ui.add_enabled_ui(k <= max, |ui| {
+                                ui.selectable_value(&mut scale, k, format!("{} · {}", name(k), words(k)));
+                            });
+                        }
+                    });
                 });
-                ui.add_space(6.0);
+                if let Some(p) = &enc.parts {
+                    ui.add_space(4.0);
+                    ui.add(
+                        egui::Label::new(
+                            RichText::new(format!(
+                                "Too big for one picture, so it is a set of {} pictures. They are saved together; keep them in one folder to recover it.",
+                                p.count()
+                            ))
+                            .size(11.0)
+                            .color(pal().accent_2),
+                        )
+                        .wrap(),
+                    );
+                }
+                ui.add_space(8.0);
+                ui.label(RichText::new("Preview").size(11.0).color(pal().muted));
+                egui::Frame::new()
+                    .fill(Color32::from_rgb(12, 16, 26))
+                    .stroke(Stroke::new(1.0, pal().border))
+                    .corner_radius(CornerRadius::same(8))
+                    .inner_margin(Margin::same(10))
+                    .show(ui, |ui| {
+                        ui.set_width(ui.available_width());
+                        ui.horizontal(|ui| {
+                            let side = 132.0;
+                            let aspect = enc.height as f32 / enc.width.max(1) as f32;
+                            let (r, _) = ui.allocate_exact_size(Vec2::new(side, side * aspect), Sense::hover());
+                            ui.painter().image(f.tex.id(), r, Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)), Color32::WHITE);
+                            ui.add_space(10.0);
+                            ui.vertical(|ui| {
+                                ui.add_space(4.0);
+                                ui.label(RichText::new(&e.analysis.name).size(15.0).color(Color32::from_rgb(236, 238, 244)));
+                                ui.label(RichText::new(format!("Dataprint · {}", f.mode.label())).size(12.0).color(Color32::from_rgb(150, 220, 210)));
+                                ui.add_space(6.0);
+                                let facts = [
+                                    match &enc.folder {
+                                        Some(fo) => format!("Folder: {} · {}", dna::human_size(enc.original), fo.describe()),
+                                        None => format!("File: {}", dna::human_size(enc.original)),
+                                    },
+                                    match &enc.parts {
+                                        Some(p) => format!("{} pictures · first {} × {} px", p.count(), enc.width, enc.height),
+                                        None => format!("{} × {} px at its own size", enc.width, enc.height),
+                                    },
+                                    format!("Packing: {}", enc.method.label()),
+                                    "Checks: CRC-32 and SHA-256".to_string(),
+                                ];
+                                for t in facts {
+                                    ui.add(egui::Label::new(RichText::new(t).size(11.5).color(Color32::from_rgb(170, 176, 192))).wrap());
+                                }
+                            });
+                        });
+                    });
+                ui.add_space(4.0);
                 ui.add(
                     egui::Label::new(
                         RichText::new(
-                            "This picture holds the whole file, with nothing written on it. Enlarging turns each pixel into a \
-                             sharp block so it looks crisp on screens and in documents, and it still recovers exactly. An SVG \
-                             carries the exact PNG inside (about a third bigger) and is shown at the chosen scale. \
-                             Don't resize it to other sizes, edit it, screenshot it or save it as JPEG: that destroys the file \
-                             inside. Use \"Recover file…\" to get the exact file back.",
+                            "Nothing is written on a Dataprint: every pixel belongs to the item. Enlarging keeps it recoverable. \
+                             Don't resize it to other sizes, edit it, screenshot it or save it as JPEG; use \"Recover from Fileprint\" to get the item back.",
                         )
-                        .size(11.5)
+                        .size(11.0)
                         .color(pal().muted),
                     )
                     .wrap(),
@@ -1147,31 +1173,31 @@ impl DnaApp {
         }
         if go {
             let e = &self.entries[i];
-            if let Some(f) = &e.file_dna {
+            if let Some(f) = &e.dataprint {
                 if f.enc.parts.is_some() {
                     let ext = if svg { "svg" } else { "png" };
                     if let Some(path) = rfd::FileDialog::new()
-                        .set_title("Save the File DNA pictures (numbered part001, part002…)")
-                        .set_file_name(format!("{}.filedna.{ext}", e.analysis.name))
+                        .set_title("Save the Dataprint pictures (numbered part001, part002…)")
+                        .set_file_name(format!("{}.dataprint.{ext}", e.analysis.name))
                         .add_filter(if svg { "SVG picture" } else { "PNG picture" }, &[ext])
                         .save_file()
                     {
                         let base = if path.extension().map(|x| x.eq_ignore_ascii_case(ext)).unwrap_or(false) { path.with_extension("") } else { path };
                         let k = if svg { scale.min(f.enc.max_scale()) } else { 1 };
-                        self.queue.push_back(Task::SaveSet { idx: i, out: crate::fileparts::PartOut { base, svg }, scale: k });
+                        self.queue.push_back(Task::SaveSet { idx: i, out: crate::dataparts::PartOut { base, svg }, scale: k });
                     }
                     return;
                 }
                 let scale = scale.min(f.enc.max_scale());
                 let ext = if svg { "svg" } else { "png" };
                 let default = if scale > 1 {
-                    format!("{}.filedna@{scale}x.{ext}", e.analysis.name)
+                    format!("{}.dataprint@{scale}x.{ext}", e.analysis.name)
                 } else {
-                    format!("{}.filedna.{ext}", e.analysis.name)
+                    format!("{}.dataprint.{ext}", e.analysis.name)
                 };
                 let want = if svg { export::Format::Svg } else { export::Format::Png };
                 if let Some(mut path) = rfd::FileDialog::new()
-                    .set_title("Save File DNA picture")
+                    .set_title("Save Dataprint picture")
                     .set_file_name(&default)
                     .add_filter(if svg { "SVG picture" } else { "PNG picture" }, &[ext])
                     .save_file()
@@ -1197,11 +1223,11 @@ impl DnaApp {
             self.show_save = false;
             return;
         };
-        if let Some(f) = &self.entries[i].file_dna {
+        if let Some(f) = &self.entries[i].dataprint {
             if f.enc.preview_of.is_some() {
                 self.save_big_window(ctx, i);
             } else {
-                self.save_file_dna_window(ctx, i);
+                self.save_dataprint_window(ctx, i);
             }
             return;
         }
@@ -1253,7 +1279,7 @@ impl DnaApp {
             };
             (size, what, probe, big)
         };
-        egui::Window::new("Save fingerprint picture")
+        egui::Window::new("Save Digitalprint picture")
             .open(&mut open)
             .collapsible(false)
             .resizable(false)
@@ -1273,7 +1299,7 @@ impl DnaApp {
                         RichText::new(if svg {
                             "SVG is drawn with shapes instead of pixels, so it stays sharp at any size and is small to share."
                         } else {
-                            "PNG works everywhere. A fingerprint's size depends on the picture size you pick, not on the file: smaller sizes and \"Smaller file\" make it lighter."
+                            "PNG works everywhere. A Digitalprint's size depends on the picture size you pick, not on the file: smaller sizes and \"Smaller file\" make it lighter."
                         })
                         .size(11.0)
                         .color(pal().muted),
@@ -1394,7 +1420,7 @@ impl DnaApp {
                     item_what,
                     fp_size.as_ref(),
                     fp_estimate,
-                    "A fingerprint identifies the item; it doesn't hold it, so its size comes from the picture size, not the item. To keep the item itself, choose \"Whole …\" in step 1.",
+                    "A Digitalprint identifies the item; it doesn't hold it, so its size comes from the picture size, not the item. To keep the item itself, choose \"Dataprint\" in step 1.",
                 );
                 ui.add_space(8.0);
                 ui.horizontal(|ui| {

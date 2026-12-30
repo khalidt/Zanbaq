@@ -32,7 +32,7 @@ pub(super) enum Target {
     NewTab,
     /// Replace what this tab shows (e.g. redrawn with another hash type).
     Replace(u64),
-    /// The file to check this tab's saved fingerprint against.
+    /// The file to check this tab's saved Digitalprint against.
     Check(u64),
 }
 
@@ -183,7 +183,7 @@ impl DnaApp {
         match view {
             View::Check(c) => {
                 let saved = c.saved_name.clone().unwrap_or_else(|| c.file_name.clone());
-                (TabKind::Check, format!("Check: {saved}"), format!("Saved fingerprint {} ({saved})", c.file_name))
+                (TabKind::Check, format!("Check: {saved}"), format!("Saved Digitalprint {} ({saved})", c.file_name))
             }
             View::Compare(j) => {
                 let a = cur.map(name).unwrap_or_default();
@@ -196,7 +196,7 @@ impl DnaApp {
                     e.analysis.name.clone(),
                     format!("{}\n{} · {}", e.analysis.path.display(), e.analysis.algo.label(), e.analysis.kind.label()),
                 ),
-                None => (TabKind::Empty, "New tab".into(), "Create Zanbaq, or drop a file, folder or app here".into()),
+                None => (TabKind::Empty, "New tab".into(), "Create Fileprint, or drop a file, folder or app here".into()),
             },
         }
     }

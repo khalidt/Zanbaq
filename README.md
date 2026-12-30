@@ -5,11 +5,11 @@
 <h1 align="center">Zanbaq</h1>
 
 <p align="center">
-  <strong>The Visual Fingerprint of Digital Files</strong>
+  <strong>Visualizing the DNA of the Digital World.</strong>
 </p>
 
 <p align="center">
-  Turn any file, folder or app into a unique visual fingerprint, or into a picture that holds the whole thing.
+  Turn any file, folder or app into a unique visual Digitalprint, or into a picture that holds the whole thing.
 </p>
 
 <p align="center">
@@ -21,7 +21,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/media/demo.gif" width="880" alt="Zanbaq: the welcome screen, fingerprints in several styles, File DNA, the save window and the light theme">
+  <img src="docs/media/demo.gif" width="880" alt="Zanbaq: the welcome screen, Digitalprints in several styles, Dataprint, the save window and the light theme">
 </p>
 
 ## Contents
@@ -31,7 +31,7 @@
 - [Screenshots](#screenshots)
 - [Download](#download)
 - [Quick start](#quick-start)
-- [Fingerprint or File DNA](#fingerprint-or-file-dna)
+- [Digitalprint or Dataprint](#digitalprint-or-dataprint)
 - [Updates](#updates)
 - [Privacy](#privacy)
 - [Command line](#command-line)
@@ -41,9 +41,9 @@
 
 ## Overview
 
-Zanbaq reads every byte of an item, computes its hash and draws a picture from it. Two different items can never produce the same picture, so a saved fingerprint lets you confirm at any time that a file has not changed.
+Zanbaq reads every byte of an item, computes its hash and draws a picture from it. Two different items can never produce the same picture, so a saved Digitalprint lets you confirm at any time that a file has not changed.
 
-With **File DNA** the picture goes further: it contains the complete file, folder or app, and Zanbaq recovers the original exactly, byte for byte.
+With **Dataprint** the picture goes further: it contains the complete file, folder or app, and Zanbaq recovers the original exactly, byte for byte.
 
 Zanbaq runs on macOS, Windows and Linux, and everything happens on your computer.
 
@@ -51,13 +51,13 @@ Zanbaq runs on macOS, Windows and Linux, and everything happens on your computer
 
 | | |
 |---|---|
-| **Visual fingerprints** | 45 styles, from the Classic emblem to Gold lily, Line lily, Wave mesh, Dot bloom, Circuit, Mosaic, QR code and Fingerprint card. Every style spells out the full hash; shapes and colours come from the hash and the content. |
+| **Digitalprints** | 46 styles, from the Classic emblem to Gold lily, Line lily, Poly lily, Wave mesh, Dot bloom, Circuit, Mosaic, QR code and Digitalprint card. Every style spells out the full hash; shapes and colours come from the hash and the content. |
 | **15 hash types** | SHA-256 (default), MD5, SHA-1, SHA-2, SHA-3, BLAKE2s, BLAKE2b and BLAKE3. Results match standard tools such as `shasum`. |
-| **File DNA** | Pack a whole file, folder or app into a picture in one of 46 looks and recover it byte for byte. Folders and apps keep every file, folder, link and permission. |
-| **DNA Deep** | One picture that shows the fingerprint and holds an item of any size. Large items can also be saved as a set of pictures. |
-| **Check and compare** | Check a saved fingerprint against a file, or compare two items side by side. |
+| **Dataprint** | Pack a whole file, folder or app into a picture in one of 46 looks and recover it byte for byte. Folders and apps keep every file, folder, link and permission. |
+| **Deep Dataprint** | One picture that shows the Digitalprint and holds an item of any size. Large items can also be saved as a set of pictures. |
+| **Check and compare** | Check a saved Digitalprint against a file, or compare two items side by side. |
 | **Flexible saving** | PNG from 256 to 8192 pixels or any custom size, SVG, five backgrounds, colour, grayscale or black and white, and an optional caption. |
-| **Small files** | File DNA compresses the content first (Zstandard, xz or Brotli). **Smaller file** makes fingerprint PNGs several times smaller. |
+| **Small files** | Dataprint compresses the content first (Zstandard, xz or Brotli). **Smaller file** makes Digitalprint PNGs several times smaller. |
 | **Comfortable to use** | Tabs, recent items, drag and drop, light and dark themes. |
 | **Automatic updates** | New versions from GitHub, verified by checksum before they are installed. |
 | **Command line** | Every feature as the `zanbaq` command, with JSON output for scripts. |
@@ -65,14 +65,14 @@ Zanbaq runs on macOS, Windows and Linux, and everything happens on your computer
 ## Screenshots
 
 <p align="center">
-  <img src="docs/media/screen-dark.png" width="49%" alt="A fingerprint in the Wave mesh style, dark theme">
+  <img src="docs/media/screen-dark.png" width="49%" alt="A Digitalprint in the Wave mesh style, dark theme">
   <img src="docs/media/screen-light.png" width="49%" alt="The welcome screen with recent items, light theme">
 </p>
 
-All 45 fingerprint styles, drawn from the same file:
+All 46 Digitalprint styles, drawn from the same file:
 
 <p align="center">
-  <img src="docs/media/styles.png" width="880" alt="All 45 fingerprint styles">
+  <img src="docs/media/styles.png" width="880" alt="All 46 Digitalprint styles">
 </p>
 
 ## Download
@@ -94,8 +94,8 @@ The downloads are not signed with a paid developer certificate. The first time y
 
 ## Quick start
 
-1. Choose **Create Zanbaq** and pick a file, or a folder or app, or drag items onto the window. Each item opens in its own tab.
-2. Under **What should the picture hold?**, choose **Fingerprint** (a small picture that identifies the item) or **Whole file** (a File DNA picture that contains it).
+1. Choose **Create Fileprint** and pick a file, or a folder or app, or drag items onto the window. Each item opens in its own tab.
+2. Under **What should the picture hold?**, choose **Digitalprint** (a small picture that identifies the item) or **Dataprint** (a picture that holds the item's actual data).
 3. Pick a style. The picture updates immediately, and **Make default** keeps the style for new items.
 4. Choose **Save**. The save window shows the size of the item, the size of the picture and the difference.
 
@@ -103,24 +103,30 @@ More tasks:
 
 | To | Do this |
 |---|---|
-| Get a file back from its image | **Recover from Zanbaq**, then choose a File DNA image |
-| Check whether a file has changed | **Recover from Zanbaq**, then choose a saved fingerprint |
+| Get a file back from its image | **Recover from Fileprint**, then choose a Dataprint image |
+| Check whether a file has changed | **Recover from Fileprint**, then choose a saved Digitalprint |
 | Compare two items | Open both, then choose **Compare** in the collection strip |
 | Use another hash type | **Default hash** in the top bar, or **Redraw with** for one item |
 | Switch theme | The sun and moon icons in the top right corner |
 
 Keyboard shortcuts: Cmd/Ctrl+O open, Cmd/Ctrl+T new tab, Cmd/Ctrl+W close tab, Ctrl+Tab next tab.
 
-## Fingerprint or File DNA
+## Digitalprint or Dataprint
 
-| | Fingerprint | File DNA |
+Zanbaq uses three terms:
+
+- **Digitalprint** identifies a file, folder or app through its hash.
+- **Dataprint** holds the item's actual data, so the item can be recovered exactly. A **Deep Dataprint** holds an item of any size in one picture that also shows its Digitalprint.
+- **Fileprint** means either one: what you create with **Create Fileprint** and open with **Recover from Fileprint**.
+
+| | Digitalprint | Dataprint |
 |---|---|---|
 | Contains the item | No, it identifies it | Yes, the complete item |
 | Picture size | Set by the picture size you choose, not by the item | Follows the item after compression |
 | Use it to | Prove a file is unchanged, label and share | Store, send or archive the item as a picture |
 | Recovering the item | Not possible | Exact, byte for byte |
 
-Keep File DNA pictures as PNG or SVG files. Resizing, editing, taking a screenshot or converting to JPEG destroys the data inside.
+Keep Dataprint pictures as PNG or SVG files. Resizing, editing, taking a screenshot or converting to JPEG destroys the data inside.
 
 ## Updates
 
@@ -141,30 +147,30 @@ Every feature is also available from a terminal as `zanbaq`. Run `zanbaq help` f
 ```
 zanbaq [PATH ...]                         open the window, optionally reading items
 
-zanbaq fingerprint PATH... [options]      save fingerprint pictures (alias: fp)
+zanbaq digitalprint PATH... [options]      save Digitalprint pictures (alias: fp)
     -o FILE | -d DIR                    output file (one item) or folder (several)
     -f png|svg                          picture type
     -s SIZE                             256, 512, 1024, 2048, 4096, 8192, or 128 to 16384
     --small-file | --full-colour        up to 256 colours (default) or every colour
     -H HASH                             hash type
-    --style STYLE                       one of 45 styles (zanbaq styles lists them)
+    --style STYLE                       one of 46 styles (zanbaq styles lists them)
     --label name,hash,time,app | all | none
     -b original|black|gray|white|transparent
     --tone color|grayscale|bw
     --plain                             no caption
 
-zanbaq encode PATH [options]              File DNA: pack a file, folder or app into a picture
+zanbaq encode PATH [options]              Dataprint: pack a file, folder or app into a picture
     -o OUT.png|OUT.svg | -d DIR
     --mode LOOK                         one of 46 looks (zanbaq help encode)
-    --style STYLE                       a DNA Deep picture showing this fingerprint style
+    --style STYLE                       a Deep Dataprint picture showing this Digitalprint style
     --scale 1|2|4|8                     enlarge the picture; it still recovers
     --pack fast|smallest                compression effort
-    --big one|split                     over 64 MB: one DNA Deep picture or a set
+    --big one|split                     over 64 MB: one Deep Dataprint picture or a set
 zanbaq decode PICTURE [-o OUT] [--force]  recover the exact file, folder or app
 
 zanbaq hash PATH... [-H md5,sha-256 | --all]    print hashes
 zanbaq info PATH... [-H HASH] [--all]           type, size, entropy, hash and DNA sequence
-zanbaq check SAVED.png|svg [PATH]               check PATH against a saved fingerprint
+zanbaq check SAVED.png|svg [PATH]               check PATH against a saved Digitalprint
 zanbaq compare PATH_A PATH_B [-H HASH]          are two items identical?
 zanbaq algorithms | styles                      list hash types or styles
 zanbaq config [options]                         show or change saved settings
@@ -182,7 +188,7 @@ zanbaq fp *.zip -d prints -s 512 -H SHA-512
 zanbaq check report.pdf.dna.svg report.pdf && echo unchanged
 zanbaq hash --all installer.dmg --json
 zanbaq encode contract.pdf --mode ocean --scale 4
-zanbaq decode contract.pdf.filedna.png -o restored.pdf
+zanbaq decode contract.pdf.dataprint.png -o restored.pdf
 ```
 
 ## Settings and data

@@ -238,7 +238,7 @@ pub struct Analysis {
     pub kind: Kind,
     pub size: u64,
     pub files: u64,
-    /// The algorithm the fingerprint is drawn from.
+    /// The algorithm the Digitalprint is drawn from.
     pub algo: Algo,
     pub digest: Vec<u8>,
     /// Every hash worked out so far (always includes `algo`).
@@ -458,7 +458,7 @@ fn read_into(path: &Path, c: &mut Collector, progress: &Progress) -> std::io::Re
 }
 
 /// Read a file, folder or app bundle and work out its DNA with the given
-/// algorithms; the first one is the one the fingerprint is drawn from.
+/// algorithms; the first one is the one the Digitalprint is drawn from.
 ///
 /// * A single file's identity is the hash of its exact bytes, so it matches
 ///   tools like `shasum` / `md5` and two copies of the same file share the same DNA.

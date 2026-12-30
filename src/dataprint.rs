@@ -10,7 +10,7 @@
 //
 // Commercial use is prohibited.
 
-//! File DNA: the whole file packed, losslessly, into a PNG picture, so the
+//! Dataprint: the whole file packed, losslessly, into a PNG picture, so the
 //! exact file can be recovered from the picture later.
 //!
 //! How a file becomes a picture:
@@ -40,7 +40,7 @@ use std::path::Path;
 use std::sync::atomic::Ordering;
 
 /// Largest file or folder packed into a single picture (all in memory).
-/// Anything bigger is streamed into a numbered set of pictures (`fileparts`),
+/// Anything bigger is streamed into a numbered set of pictures (`dataparts`),
 /// so there is no limit on size.
 pub const MAX_FILE: u64 = 256 * 1024 * 1024;
 pub(crate) const MAGIC: &[u8; 4] = b"ZNBQ";
@@ -50,10 +50,10 @@ pub(crate) const MAGIC: &[u8; 4] = b"ZNBQ";
 const VERSION: u8 = 4;
 /// Version written for single files, so v1.13-v1.15 can still read them.
 const FILE_VERSION: u8 = 3;
-pub const KEY_KIND: &str = "Zanbaq-FileDNA-Kind";
-pub const KEY_FILEDNA: &str = "Zanbaq-FileDNA";
-pub const KEY_MODE: &str = "Zanbaq-FileDNA-Mode";
-pub const KEY_SCALE: &str = "Zanbaq-FileDNA-Scale";
+pub const KEY_KIND: &str = "Zanbaq-Dataprint-Kind";
+pub const KEY_DATAPRINT: &str = "Zanbaq-Dataprint";
+pub const KEY_MODE: &str = "Zanbaq-Dataprint-Mode";
+pub const KEY_SCALE: &str = "Zanbaq-Dataprint-Scale";
 /// Pictures are squares with sides in steps of this many pixels.
 pub const STEP: usize = 64;
 /// Largest side of an enlarged picture.
@@ -78,14 +78,14 @@ pub enum Mode {
     Aurora,
     Ember,
     Nordic,
-    // Art shapes (see `fileart`).
+    // Art shapes (see `dataart`).
     Orbit,
     Iris,
     HexGem,
     Prism,
     Helix,
     Echo,
-    // Shapes after the visual styles, and digital-signal shapes (see `fileart2`).
+    // Shapes after the visual styles, and digital-signal shapes (see `dataart2`).
     Circuit,
     Chip,
     Scope,
@@ -107,11 +107,11 @@ pub enum Mode {
     Bubbles,
     Burst,
     Tunnel,
-    // Shapes after the geometry styles (see `fileart3`).
+    // Shapes after the geometry styles (see `dataart3`).
     WaveMesh,
     BinaryShapes,
     DotBloom,
-    // Lily shapes (see `fileart3`).
+    // Lily shapes (see `dataart3`).
     LilyGold,
     LilyLine,
 }
@@ -192,20 +192,20 @@ impl Mode {
 
     /// Art shapes that look like digital signals and electronics.
     pub fn signal() -> Vec<Mode> {
-        Mode::art().iter().copied().filter(|m| crate::fileart2::is_signal(*m)).collect()
+        Mode::art().iter().copied().filter(|m| crate::dataart2::is_signal(*m)).collect()
     }
 
     /// The other art shapes.
     pub fn shapes() -> Vec<Mode> {
-        Mode::art().iter().copied().filter(|m| !crate::fileart2::is_signal(*m)).collect()
+        Mode::art().iter().copied().filter(|m| !crate::dataart2::is_signal(*m)).collect()
     }
 
     pub fn is_art(self) -> bool {
-        crate::fileart::is_art(self)
+        crate::dataart::is_art(self)
     }
 
     pub fn label(self) -> &'static str {
-        if let Some((l, _, _)) = crate::fileart2::info(self) {
+        if let Some((l, _, _)) = crate::dataart2::info(self) {
             return l;
         }
         match self {
@@ -234,7 +234,7 @@ impl Mode {
     }
 
     pub fn id(self) -> &'static str {
-        if let Some((_, id, _)) = crate::fileart2::info(self) {
+        if let Some((_, id, _)) = crate::dataart2::info(self) {
             return id;
         }
         match self {
@@ -263,7 +263,7 @@ impl Mode {
     }
 
     pub fn about(self) -> &'static str {
-        if let Some((_, _, about)) = crate::fileart2::info(self) {
+        if let Some((_, _, about)) = crate::dataart2::info(self) {
             return about;
         }
         match self {
@@ -354,7 +354,7 @@ impl Mode {
             Mode::Ember => gradient(&[[34, 18, 26], [116, 34, 58], [222, 92, 72], [248, 166, 88], [255, 228, 168]]),
             Mode::Nordic => gradient(&[[42, 48, 62], [78, 92, 118], [122, 158, 194], [152, 196, 196], [234, 238, 244]]),
             Mode::Binary | Mode::Gray | Mode::Color => Vec::new(),
-            _ => crate::fileart::palette(self),
+            _ => crate::dataart::palette(self),
         }
     }
 }
@@ -460,7 +460,7 @@ fn side(mode: Mode, bytes: usize) -> usize {
 /// (or, for art shapes, draw the shape).
 pub(crate) fn layout(mode: Mode, data: &[u8]) -> Result<(usize, Vec<u8>), String> {
     if mode.is_art() {
-        return crate::fileart::layout(mode, data);
+        return crate::dataart::layout(mode, data);
     }
     let bits = mode.bits();
     let w = side(mode, data.len());
@@ -543,7 +543,7 @@ pub struct Encoded {
     pub picture_bytes: u64,
     /// Set when the file was too big for one picture and was split into parts
     /// (then `png` and `stream` are the first part's).
-    pub parts: Option<crate::fileparts::PartsInfo>,
+    pub parts: Option<crate::dataparts::PartsInfo>,
     /// Set for a big input shown as a preview: the picture is only its first
     /// few MB; the whole is packed when saving.
     pub preview_of: Option<BigPreview>,
@@ -614,7 +614,7 @@ fn xml(s: &str) -> String {
     s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
 }
 
-/// An SVG holding an exact File DNA PNG, shown `k` times bigger with sharp
+/// An SVG holding an exact Dataprint PNG, shown `k` times bigger with sharp
 /// pixels. It recovers like the PNG does (about a third bigger, as the PNG
 /// is stored as text inside). `extra` adds attributes to the metadata.
 #[allow(clippy::too_many_arguments)]
@@ -623,8 +623,8 @@ pub(crate) fn svg_wrap(png: &[u8], width: usize, k: usize, name: &str, mode: Mod
     format!(
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\
 <svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" width=\"{side}\" height=\"{side}\" viewBox=\"0 0 {w} {w}\" shape-rendering=\"crispEdges\">\n\
-<title>{name} · File DNA</title>\n\
-<desc>{what} packed into a picture by Zanbaq v{ver} ({look} look). Recover it with Zanbaq: Recover from Zanbaq. SHA-256 {sha}</desc>\n\
+<title>{name} · Dataprint</title>\n\
+<desc>{what} packed into a picture by Zanbaq v{ver} ({look} look). Recover it with Zanbaq: Recover from Fileprint. SHA-256 {sha}</desc>\n\
 <metadata><zanbaq file-dna=\"{fv}\" look=\"{id}\" kind=\"{kind}\" name=\"{name}\" sha256=\"{sha}\"{extra} /></metadata>\n\
 <image x=\"0\" y=\"0\" width=\"{w}\" height=\"{w}\" preserveAspectRatio=\"none\" image-rendering=\"pixelated\" style=\"image-rendering:pixelated;image-rendering:crisp-edges\" xlink:href=\"data:image/png;base64,{b64}\" />\n\
 </svg>\n",
@@ -817,7 +817,7 @@ pub(crate) fn write_png(mode: Mode, w: usize, stream: &[u8], data_len: usize, te
     }
     if !pad.is_empty() {
         let cuts: Vec<usize> = if mode.is_art() && data_rows == 0 {
-            crate::fileart2::block_rows(mode, w, h).into_iter().map(|y| y * (row + 1)).collect()
+            crate::dataart2::block_rows(mode, w, h).into_iter().map(|y| y * (row + 1)).collect()
         } else {
             Vec::new()
         };
@@ -860,7 +860,7 @@ pub(crate) fn write_png(mode: Mode, w: usize, stream: &[u8], data_len: usize, te
 /// 16384 pixels (so ordinary viewers open them) and memory stays modest.
 pub(crate) fn part_cap(mode: Mode) -> usize {
     if mode.is_art() {
-        crate::fileart::ART_MAX - 4096
+        crate::dataart::ART_MAX - 4096
     } else {
         // 64 MB a picture keeps memory use modest (a few hundred MB at most).
         (MAX_SIDE * MAX_SIDE * mode.bits() / 8).min(64 << 20) - 65536
@@ -874,9 +874,9 @@ pub fn encode(path: &Path, mode: Mode, effort: Effort, progress: Option<&Progres
 }
 
 /// Like `encode`; a set of pictures (if needed) is written as `out` says.
-pub fn encode_to(path: &Path, mode: Mode, effort: Effort, progress: Option<&Progress>, out: Option<crate::fileparts::PartOut>) -> Result<Encoded, String> {
+pub fn encode_to(path: &Path, mode: Mode, effort: Effort, progress: Option<&Progress>, out: Option<crate::dataparts::PartOut>) -> Result<Encoded, String> {
     let meta = std::fs::metadata(path).map_err(|e| format!("Can't open it: {e}"))?;
-    let stream_it = |out: Option<crate::fileparts::PartOut>| crate::fileparts::encode_stream(path, mode, effort, progress, out);
+    let stream_it = |out: Option<crate::dataparts::PartOut>| crate::dataparts::encode_stream(path, mode, effort, progress, out);
     if meta.is_file() && meta.len() > MAX_FILE {
         return stream_it(out);
     }
@@ -919,7 +919,7 @@ fn encode_bytes(data: Vec<u8>, name: String, folder: Option<crate::folderpack::S
     let sha: [u8; 32] = Sha256::digest(&data).into();
     let hex: String = sha.iter().map(|b| format!("{b:02x}")).collect();
     let text = vec![
-        (KEY_FILEDNA, VERSION.to_string()),
+        (KEY_DATAPRINT, VERSION.to_string()),
         (KEY_MODE, mode.id().to_string()),
         (KEY_KIND, if folder.is_some() { "folder" } else { "file" }.to_string()),
         (crate::export::KEY_ALGO, "SHA-256".to_string()),
@@ -981,7 +981,7 @@ pub struct BigPreview {
     pub estimate: u64,
 }
 
-/// Size of what File DNA would pack: the file, or the folder's archive.
+/// Size of what Dataprint would pack: the file, or the folder's archive.
 pub fn input_size(path: &Path) -> Result<u64, String> {
     let meta = std::fs::metadata(path).map_err(|e| format!("Can't open it: {e}"))?;
     if meta.is_dir() {
@@ -1102,20 +1102,20 @@ pub struct Recovered {
 
 const NOT_FILE_DNA: &str = "This picture doesn't hold a file, or it was changed (resized, re-coloured or saved as JPEG).";
 
-/// What a File DNA picture holds.
+/// What a Dataprint picture holds.
 pub enum Opened {
     /// One picture with the whole file or folder.
     Single(Recovered),
     /// One picture of a numbered set (the others were found next to it).
-    Parts(crate::fileparts::PartSet),
-    /// A DNA Deep (multi-channel) picture, read as a stream when restored.
-    Deep(crate::filedeep::DeepFile),
+    Parts(crate::dataparts::PartSet),
+    /// A Deep Dataprint (multi-channel) picture, read as a stream when restored.
+    Deep(crate::dataprint_deep::DeepFile),
 }
 
-/// Something recovered by streaming: a set of pictures or a DNA Deep picture.
+/// Something recovered by streaming: a set of pictures or a Deep Dataprint picture.
 pub enum Streamed {
-    Set(crate::fileparts::PartSet),
-    Deep(crate::filedeep::DeepFile),
+    Set(crate::dataparts::PartSet),
+    Deep(crate::dataprint_deep::DeepFile),
 }
 
 impl Streamed {
@@ -1147,11 +1147,11 @@ impl Streamed {
         }
     }
 
-    /// "8 Colour pictures" or "1 DNA Deep picture".
+    /// "8 Colour pictures" or "1 Deep Dataprint picture".
     pub fn describe(&self) -> String {
         match self {
             Streamed::Set(s) => format!("{} {} pictures", s.count, s.mode.label()),
-            Streamed::Deep(d) => format!("1 DNA Deep picture ({0} × {0})", d.side),
+            Streamed::Deep(d) => format!("1 Deep Dataprint picture ({0} × {0})", d.side),
         }
     }
 
@@ -1164,7 +1164,7 @@ impl Streamed {
 }
 
 impl Opened {
-    /// A set or DNA Deep picture as one thing to restore (None for a single picture).
+    /// A set or Deep Dataprint picture as one thing to restore (None for a single picture).
     pub fn streamed(self) -> Result<Streamed, Recovered> {
         match self {
             Opened::Single(r) => Err(r),
@@ -1174,28 +1174,28 @@ impl Opened {
     }
 }
 
-/// Open a File DNA picture (PNG or SVG): a single picture is read back at
+/// Open a Dataprint picture (PNG or SVG): a single picture is read back at
 /// once; a picture from a set finds the rest of its set.
 pub fn open(path: &Path) -> Result<Opened, String> {
-    if crate::filedeep::is_deep(path) {
-        return Ok(Opened::Deep(crate::filedeep::DeepFile::open(path)?));
+    if crate::dataprint_deep::is_deep(path) {
+        return Ok(Opened::Deep(crate::dataprint_deep::DeepFile::open(path)?));
     }
     let png = load_picture(path)?;
     let (stream, mode, scale) = picture_stream(&png)?;
-    if stream[4] == crate::fileparts::PART_VERSION {
-        return Ok(Opened::Parts(crate::fileparts::find_set(path, &stream, mode)?));
+    if stream[4] == crate::dataparts::PART_VERSION {
+        return Ok(Opened::Parts(crate::dataparts::find_set(path, &stream, mode)?));
     }
     let (name, data, method, sha, folder) = read_stream(&stream)?;
     Ok(Opened::Single(Recovered { name, data, method, mode, sha256: sha, scale, folder }))
 }
 
-/// Read a single File DNA picture back into the exact original file or folder.
+/// Read a single Dataprint picture back into the exact original file or folder.
 #[cfg_attr(not(test), allow(dead_code))]
 pub fn decode(path: &Path) -> Result<Recovered, String> {
     match open(path)? {
         Opened::Single(r) => Ok(r),
         Opened::Parts(set) => Err(format!("This picture is one of a set of {} that hold {} together.", set.count, set.name)),
-        Opened::Deep(d) => Err(format!("This DNA Deep picture holds {}; restore it to a file.", d.name)),
+        Opened::Deep(d) => Err(format!("This Deep Dataprint picture holds {}; restore it to a file.", d.name)),
     }
 }
 
@@ -1209,15 +1209,15 @@ pub(crate) fn load_picture(path: &Path) -> Result<Vec<u8>, String> {
     }
 }
 
-/// The PNG an SVG File DNA picture carries.
+/// The PNG an SVG Dataprint picture carries.
 fn png_inside_svg(bytes: &[u8]) -> Result<Vec<u8>, String> {
     let text = String::from_utf8_lossy(bytes);
     if !text.contains("<svg") {
         return Err("This isn't a PNG or SVG picture.".into());
     }
     let key = "data:image/png;base64,";
-    let start = text.find(key).ok_or("This SVG doesn't hold a File DNA picture.")? + key.len();
-    let end = text[start..].find(['"', '\'']).map(|e| start + e).ok_or("This SVG doesn't hold a File DNA picture.")?;
+    let start = text.find(key).ok_or("This SVG doesn't hold a Dataprint picture.")? + key.len();
+    let end = text[start..].find(['"', '\'']).map(|e| start + e).ok_or("This SVG doesn't hold a Dataprint picture.")?;
     base64_decode(&text[start..end]).ok_or_else(|| "The picture inside this SVG is damaged.".to_string())
 }
 
@@ -1254,7 +1254,7 @@ fn base64_decode(s: &str) -> Option<Vec<u8>> {
     Some(out)
 }
 
-/// The data bytes a picture holds (starting with the File DNA header), its
+/// The data bytes a picture holds (starting with the Dataprint header), its
 /// look and the scale it was saved at.
 pub(crate) fn picture_stream(bytes: &[u8]) -> Result<(Vec<u8>, Mode, usize), String> {
     let mut dec = png::Decoder::new(std::io::Cursor::new(bytes));
@@ -1266,7 +1266,7 @@ pub(crate) fn picture_stream(bytes: &[u8]) -> Result<(Vec<u8>, Mode, usize), Str
         (png::ColorType::Indexed, png::BitDepth::Two) => 2,
         (png::ColorType::Indexed | png::ColorType::Grayscale, png::BitDepth::Eight) => 8,
         (png::ColorType::Rgb, png::BitDepth::Eight) => 24,
-        _ => return Err("This picture doesn't hold a file (it isn't a File DNA picture).".into()),
+        _ => return Err("This picture doesn't hold a file (it isn't a Dataprint picture).".into()),
     };
     let info = reader.info();
     let (w2, h2) = (info.width as usize, info.height as usize);
@@ -1323,7 +1323,7 @@ pub(crate) fn picture_stream(bytes: &[u8]) -> Result<(Vec<u8>, Mode, usize), Str
             if w2 != h2 {
                 continue;
             }
-            stream = crate::fileart::extract(mode, w2 / k, &stream);
+            stream = crate::dataart::extract(mode, w2 / k, &stream);
             if stream.len() < 4 || &stream[..4] != MAGIC {
                 continue;
             }
@@ -1331,8 +1331,8 @@ pub(crate) fn picture_stream(bytes: &[u8]) -> Result<(Vec<u8>, Mode, usize), Str
         if stream.len() < 8 || &stream[..4] != MAGIC {
             continue;
         }
-        if stream[4] == 0 || stream[4] > crate::fileparts::PART_VERSION {
-            last_err = "This File DNA picture was made by a newer Zanbaq.".into();
+        if stream[4] == 0 || stream[4] > crate::dataparts::PART_VERSION {
+            last_err = "This Dataprint picture was made by a newer Zanbaq.".into();
             continue;
         }
         return Ok((stream, mode, k));
@@ -1347,7 +1347,7 @@ fn read_stream(stream: &[u8]) -> Result<(String, Vec<u8>, Method, [u8; 32], bool
         return Err(bad());
     }
     if stream[4] == 0 || stream[4] > VERSION {
-        return Err("This File DNA picture was made by a newer Zanbaq.".into());
+        return Err("This Dataprint picture was made by a newer Zanbaq.".into());
     }
     let method = Method::from_u8(stream[5]).ok_or_else(bad)?;
     let u64_at = |i: usize| u64::from_le_bytes(stream[i..i + 8].try_into().unwrap());
@@ -1413,7 +1413,7 @@ pub fn preview(enc: &Encoded, max: usize) -> (usize, usize, Vec<u8>) {
 pub fn sample(mode: Mode, bytes: &[u8], size: usize) -> Vec<u8> {
     if mode.is_art() {
         let pal = mode.palette();
-        return crate::fileart::sample(mode, bytes, size)
+        return crate::dataart::sample(mode, bytes, size)
             .into_iter()
             .flat_map(|i| {
                 let c = pal[i as usize];

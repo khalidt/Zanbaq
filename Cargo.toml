@@ -1,15 +1,15 @@
 [package]
 name = "zanbaq"
-version = "3.3.2"
+version = "4.0.0"
 authors = ["Khalid Alkhaldi"]
 edition = "2021"
-description = "Zanbaq - The Visual Fingerprint of Digital Files."
+description = "Zanbaq - Visualizing the DNA of the Digital World."
 license = "PolyForm-Noncommercial-1.0.0"
 repository = "https://github.com/khalidt/Zanbaq"
 homepage = "https://github.com/khalidt/Zanbaq"
 readme = "README.md"
 categories = ["command-line-utilities", "visualization", "cryptography"]
-keywords = ["hash", "fingerprint", "visualization", "steganography", "sha256"]
+keywords = ["hash", "digitalprint", "visualization", "steganography", "sha256"]
 
 # For building a macOS .app with cargo-bundle: the app's icon.
 [package.metadata.bundle]
@@ -55,7 +55,7 @@ winit = "0.30"
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_System_Console"] }
 
-# The fingerprint is drawn pixel by pixel, so keep even debug builds fast.
+# The Digitalprint is drawn pixel by pixel, so keep even debug builds fast.
 [profile.dev]
 opt-level = 2
 

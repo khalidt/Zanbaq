@@ -28,7 +28,7 @@
 //!   the hash, with a rug of its bits.
 //! * Circuit: a chip whose pins fan out to vias; pin count, fan-out and
 //!   lengths come from the hash, and the bits ring the board.
-//! * Fingerprint card: one inked fingerprint (whorl, loop, double loop or
+//! * Digitalprint card: one inked print (whorl, loop, double loop or
 //!   arch) with its own core, ridge flow and minutiae, and a bit barcode.
 //!
 //! Coordinates: x, y in -1..1 across the picture, y pointing down.
@@ -187,7 +187,7 @@ pub(crate) struct Geo {
     // Binary shapes.
     rows: Vec<(f32, Vec<Placed>)>,
     unit: f32,
-    // Fingerprint.
+    // Digitalprint.
     fp_kind: u8,
     fp_core: (f32, f32),
     fp_rot: f32,
@@ -450,7 +450,7 @@ pub(crate) fn geo(bytes: &[u8], bits: &[bool], profile: &[f32]) -> Geo {
         })
         .collect();
 
-    // ---- Fingerprint.
+    // ---- Digitalprint.
     let mut r = Rng::new(bytes, 6);
     let fp_kind = (r.next() % 5) as u8;
     let fp_core = (r.range(-0.08, 0.08), r.range(-0.14, 0.0));
@@ -532,7 +532,7 @@ pub(crate) fn background(style: crate::styles::Style, p: &Params, x: f32, y: f32
         }
         S::Scatter => mix(tint([0.06, 0.07, 0.1], 0.06), [0.025, 0.03, 0.045], (r / 1.4).min(1.0)),
         S::Circuit => mix([0.12, 0.12, 0.13], [0.05, 0.05, 0.06], (r / 1.4).min(1.0)),
-        S::FingerprintCard => mix([0.2, 0.21, 0.24], [0.1, 0.1, 0.12], (r / 1.4).min(1.0)),
+        S::DigitalprintCard => mix([0.2, 0.21, 0.24], [0.1, 0.1, 0.12], (r / 1.4).min(1.0)),
         _ => return None,
     })
 }
@@ -1164,9 +1164,9 @@ pub(crate) fn circuit(p: &Params, x: f32, y: f32) -> ([f32; 3], f32) {
     (col, a)
 }
 
-// ================================================================ fingerprint card
+// ================================================================ Digitalprint card
 
-pub(crate) fn fingerprint_card(p: &Params, x: f32, y: f32) -> ([f32; 3], f32) {
+pub(crate) fn digitalprint_card(p: &Params, x: f32, y: f32) -> ([f32; 3], f32) {
     let g = p.geo();
     let mut col = [0.0; 3];
     let mut a = 0.0;

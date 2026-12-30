@@ -4786,7 +4786,7 @@ dependencies = [
 
 [[package]]
 name = "zanbaq"
-version = "3.3.2"
+version = "4.0.0"
 dependencies = [
  "ab_glyph",
  "blake2",

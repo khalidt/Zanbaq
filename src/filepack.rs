@@ -10,7 +10,7 @@
 //
 // Commercial use is prohibited.
 
-//! Packing for File DNA: an optional reversible normalisation of the bytes,
+//! Packing for Dataprint: an optional reversible normalisation of the bytes,
 //! then lossless compression.
 //!
 //! Chosen from a benchmark of 13 kinds of files (text, code, JSON, PDF, WAV,

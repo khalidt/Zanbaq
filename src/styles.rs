@@ -25,6 +25,7 @@ use crate::styles5 as s5;
 use crate::styles6 as s6;
 use crate::styles7 as s7;
 use crate::styles8 as s8;
+use crate::styles9 as s9;
 use std::f32::consts::{PI, TAU};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
@@ -63,7 +64,7 @@ pub enum Style {
     Confetti,
     Orbits,
     BinaryPrint,
-    FingerprintCard,
+    DigitalprintCard,
     PixelCloud,
     QrCode,
     HalftoneHelix,
@@ -75,10 +76,11 @@ pub enum Style {
     DotBloom,
     LilyGold,
     LilyLine,
+    LilyPoly,
 }
 
 impl Style {
-    pub const ALL: [Style; 45] = [
+    pub const ALL: [Style; 46] = [
         Style::Classic,
         Style::Helix,
         Style::Mosaic,
@@ -112,7 +114,7 @@ impl Style {
         Style::Confetti,
         Style::Orbits,
         Style::BinaryPrint,
-        Style::FingerprintCard,
+        Style::DigitalprintCard,
         Style::PixelCloud,
         Style::QrCode,
         Style::HalftoneHelix,
@@ -124,6 +126,7 @@ impl Style {
         Style::DotBloom,
         Style::LilyGold,
         Style::LilyLine,
+        Style::LilyPoly,
     ];
 
     pub fn label(self) -> &'static str {
@@ -161,7 +164,7 @@ impl Style {
             Style::Confetti => "Confetti",
             Style::Orbits => "Orbits",
             Style::BinaryPrint => "Binary print",
-            Style::FingerprintCard => "Fingerprint card",
+            Style::DigitalprintCard => "Digitalprint card",
             Style::PixelCloud => "Pixel cloud",
             Style::QrCode => "QR code",
             Style::HalftoneHelix => "Halftone helix",
@@ -173,6 +176,7 @@ impl Style {
             Style::DotBloom => "Dot bloom",
             Style::LilyGold => "Gold lily",
             Style::LilyLine => "Line lily",
+            Style::LilyPoly => "Poly lily",
         }
     }
 
@@ -212,7 +216,7 @@ impl Style {
             Style::Confetti => "confetti",
             Style::Orbits => "orbits",
             Style::BinaryPrint => "binary-print",
-            Style::FingerprintCard => "fingerprint-card",
+            Style::DigitalprintCard => "digitalprint-card",
             Style::PixelCloud => "pixel-cloud",
             Style::QrCode => "qr-code",
             Style::HalftoneHelix => "halftone-helix",
@@ -224,12 +228,13 @@ impl Style {
             Style::DotBloom => "dot-bloom",
             Style::LilyGold => "lily-gold",
             Style::LilyLine => "lily-line",
+            Style::LilyPoly => "lily-poly",
         }
     }
 
     pub fn about(self) -> &'static str {
         match self {
-            Style::Classic => "The round DNA emblem: bit and base rings around a fingerprint whorl.",
+            Style::Classic => "The round DNA emblem: bit and base rings around a whorl of ridges.",
             Style::Helix => "Double helices whose coloured rungs are the DNA bases of the hash.",
             Style::Mosaic => "A round tile mosaic: its pattern, centre and colours come from the hash, its shading from the content, with the DNA bases in the outer rings.",
             Style::Barcode => "One bar per bit of the hash; tall bars rise with the content's texture.",
@@ -261,8 +266,8 @@ impl Style {
             Style::Contours => "Wavy coloured outlines from the hash bytes, with a barcode of its bits.",
             Style::Confetti => "Scattered rectangles: lit for a 1 bit, dark for a 0.",
             Style::Orbits => "A golden cluster with orbits of nodes: white for a 1 bit, gold for a 0.",
-            Style::BinaryPrint => "A fingerprint made of dashed ridges, surrounded by the hash in binary.",
-            Style::FingerprintCard => "One inked fingerprint (whorl, loop, double loop or arch) with its own core, ridge flow and minutiae, and a barcode of the bits.",
+            Style::BinaryPrint => "A Digitalprint made of dashed ridges, surrounded by the hash in binary.",
+            Style::DigitalprintCard => "One inked print (whorl, loop, double loop or arch) with its own core, ridge flow and minutiae, and a barcode of the bits.",
             Style::PixelCloud => "An oval of coloured tiles; tile sizes spell the DNA bases of the hash.",
             Style::QrCode => "A real, scannable QR code holding the hash type and the full hash, with round modules and the app's icon in the middle.",
             Style::HalftoneHelix => "Rings of ink dots with a DNA helix running through them; bigger dots are the 1 bits.",
@@ -273,7 +278,8 @@ impl Style {
             Style::BinaryShapes => "The hash as rows of 0s and 1s, with outlined squares, hexagons and bars for groups of bits.",
             Style::DotBloom => "A ruffled shell of dots around a dotted sphere; lobes from the hash, ruffles from the content.",
             Style::LilyGold => "One to three lilies of dots dissolving into sparkles, in gold, other metals or colours from the hash; bigger dots are the 1 bits.",
-            Style::LilyLine => "A lily drawn as fine nested outlines, framed by a dash for every bit of the hash.",
+            Style::LilyLine => "One to three lilies of fine nested outlines in coloured inks, framed by a dash for every bit of the hash; 5 to 9 petals from the item's size.",
+            Style::LilyPoly => "A lily on its stem with buds and leaves, drawn as glassy surfaces and a low-poly mesh; every glowing point is a 1 bit of the hash.",
         }
     }
 
@@ -294,7 +300,7 @@ impl Style {
             "colorburst" | "colour-burst" => "color-burst",
             "analytics" | "lollipop" => "analytics-ring",
             "tunnel" | "dashes" => "dash-tunnel",
-            "fingerprint" => "fingerprint-card",
+            "digitalprint" => "digitalprint-card",
             "swirl" => "vortex",
             "binary-code" | "matrix" => "binary",
             "waves" | "mesh" => "wave-mesh",
@@ -345,7 +351,7 @@ pub(crate) fn sample(style: Style, p: &Params, u: f32, v: f32, transparent: bool
         Style::Confetti => s4::confetti(p, x, y),
         Style::Orbits => s4::orbits(p, x, y),
         Style::BinaryPrint => s4::binary_print(p, x, y),
-        Style::FingerprintCard => s7::fingerprint_card(p, x, y),
+        Style::DigitalprintCard => s7::digitalprint_card(p, x, y),
         Style::PixelCloud => s4::pixel_cloud(p, x, y),
         Style::QrCode => s5::qr_code(p, x, y),
         Style::HalftoneHelix => s5::halftone_helix(p, x, y),
@@ -357,6 +363,7 @@ pub(crate) fn sample(style: Style, p: &Params, u: f32, v: f32, transparent: bool
         Style::DotBloom => s7::dot_bloom(p, x, y),
         Style::LilyGold => s8::gold_lily(p, x, y),
         Style::LilyLine => s8::line_lily(p, x, y),
+        Style::LilyPoly => s9::poly_lily(p, x, y),
     };
     if transparent {
         (fg, a)
@@ -366,6 +373,9 @@ pub(crate) fn sample(style: Style, p: &Params, u: f32, v: f32, transparent: bool
 }
 
 fn background(style: Style, p: &Params, x: f32, y: f32) -> [f32; 3] {
+    if style == Style::LilyPoly {
+        return s9::background(p, x, y);
+    }
     if let Some(c) = s8::background(style, p, x, y)
         .or_else(|| s7::background(style, p, x, y))
         .or_else(|| s2::background(style, p, x, y))

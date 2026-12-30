@@ -10,13 +10,13 @@
 //
 // Commercial use is prohibited.
 
-//! Zanbaq: turn any file, folder or app into a unique visual fingerprint.
+//! Zanbaq: turn any file, folder or app into a unique visual Digitalprint.
 //!
 //! Usage:
 //!   zanbaq [PATH ...]                    open the window (optionally reading PATHs)
 //!   zanbaq <COMMAND> ...                 command line (see `zanbaq help`):
-//!       fingerprint, hash, info, check, compare, algorithms, config, help
-//!   zanbaq --check saved.png [PATH]      open the window on a saved fingerprint
+//!       Digitalprint, hash, info, check, compare, algorithms, config, help
+//!   zanbaq --check saved.png [PATH]      open the window on a saved Digitalprint
 //!   zanbaq --screenshot out.png [PATH]   draw ~120 frames, save the window as PNG, exit
 //!   zanbaq --version
 
@@ -27,13 +27,13 @@ mod appicon;
 mod cli;
 mod dna;
 mod export;
-mod fileart;
-mod fileart2;
-mod fileart3;
-mod filedeep;
-mod filedna;
+mod dataart;
+mod dataart2;
+mod dataart3;
+mod dataprint_deep;
+mod dataprint;
 mod filepack;
-mod fileparts;
+mod dataparts;
 mod folderpack;
 mod label;
 mod looks;
@@ -48,6 +48,7 @@ mod styles5;
 mod styles6;
 mod styles7;
 mod styles8;
+mod styles9;
 mod update;
 mod svg;
 mod widgets;
@@ -85,7 +86,7 @@ fn main() -> eframe::Result<()> {
         if first == "--export" {
             // Older spelling: --export OUT [options] PATH
             attach_console();
-            let mut args = vec!["fingerprint".to_string(), "-o".to_string()];
+            let mut args = vec!["digitalprint".to_string(), "-o".to_string()];
             args.extend(raw[1..].iter().cloned());
             std::process::exit(cli::run(&args));
         }

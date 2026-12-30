@@ -10,7 +10,7 @@
 //
 // Commercial use is prohibited.
 
-//! Backgrounds and colour treatments for fingerprint pictures.
+//! Backgrounds and colour treatments for Digitalprint pictures.
 //!
 //! A style is drawn on its own designed background ("Style's own"), or with a
 //! see-through background and then placed on black, gray or white. A drawing
@@ -129,7 +129,7 @@ fn solid_design(style: Style) -> bool {
         style,
         Style::Classic
             | Style::QrCode
-            | Style::FingerprintCard
+            | Style::DigitalprintCard
             | Style::Rings
             | Style::StainedGlass
             | Style::Tartan
@@ -196,7 +196,7 @@ fn fit_for(art: &Art, page: f32) -> Fit {
     }
 }
 
-/// Draw a fingerprint with the chosen background and colour treatment.
+/// Draw a Digitalprint with the chosen background and colour treatment.
 pub fn draw(a: &Analysis, size: usize, style: Style, backdrop: Backdrop, tone: Tone, progress: Option<&Progress>) -> Art {
     let mut art = render_opts(a, size, progress, backdrop != Backdrop::Original, style);
     if let Some(bg) = backdrop.color() {

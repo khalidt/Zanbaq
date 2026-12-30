@@ -10,7 +10,7 @@
 //
 // Commercial use is prohibited.
 
-//! Folder archives for File DNA: a folder or app bundle turned into one
+//! Folder archives for Dataprint: a folder or app bundle turned into one
 //! stream of bytes, and back.
 //!
 //! Everything needed to rebuild the folder exactly is kept: every file's

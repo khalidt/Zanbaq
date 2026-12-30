@@ -11,7 +11,7 @@
 // Commercial use is prohibited.
 
 //! Recently opened files, folders and apps, shown on the welcome screen.
-//! Stored next to the settings, with a small thumbnail of each fingerprint.
+//! Stored next to the settings, with a small thumbnail of each Digitalprint.
 
 use crate::dna::Analysis;
 use crate::render::Art;
@@ -134,7 +134,7 @@ pub fn add(list: &mut Vec<Recent>, a: &Analysis, thumb: &Art) {
 
 /// Read a thumbnail back as RGBA pixels.
 pub fn load_thumb(r: &Recent) -> Option<(usize, Vec<u8>)> {
-    let l = crate::export::load_fingerprint(&r.thumb_path()?).ok()?;
+    let l = crate::export::load_digitalprint(&r.thumb_path()?).ok()?;
     (l.width == l.height).then_some((l.width, l.rgba))
 }
 

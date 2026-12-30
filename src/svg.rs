@@ -10,7 +10,7 @@
 //
 // Commercial use is prohibited.
 
-//! Saving the fingerprint as an SVG vector picture (sharp at any size), and
+//! Saving the Digitalprint as an SVG vector picture (sharp at any size), and
 //! reading one back. The vector drawing follows the same recipe as the pixel
 //! renderer in `render.rs`; the DNA (hash, hash type, content profile) is stored
 //! in the SVG's <metadata> so the picture can be checked and redrawn later.
@@ -210,7 +210,7 @@ fn build_svg(
     }
     let _ = writeln!(
         s,
-        "<title>Zanbaq fingerprint of {}</title>\n<metadata><zanbaq version=\"{}\" algorithm=\"{}\" hash=\"{}\" name=\"{}\" created=\"{}\" kind=\"{}\" bytes=\"{}\" files=\"{}\" entropy=\"{:.4}\" profile=\"{}\" histogram=\"{}\" label=\"{}\" background=\"{}\" tone=\"{}\" style=\"{}\"/></metadata>",
+        "<title>Zanbaq Digitalprint of {}</title>\n<metadata><zanbaq version=\"{}\" algorithm=\"{}\" hash=\"{}\" name=\"{}\" created=\"{}\" kind=\"{}\" bytes=\"{}\" files=\"{}\" entropy=\"{:.4}\" profile=\"{}\" histogram=\"{}\" label=\"{}\" background=\"{}\" tone=\"{}\" style=\"{}\"/></metadata>",
         esc(&a.name),
         env!("CARGO_PKG_VERSION"),
         a.algo.label(),
@@ -270,7 +270,7 @@ fn build_svg(
         let _ = writeln!(s, "<circle cx=\"{C}\" cy=\"{C}\" r=\"{:.2}\" fill=\"url(#halo)\"/>", 1.1 * R);
         let _ = writeln!(s, "<circle cx=\"{C}\" cy=\"{C}\" r=\"{:.2}\" fill=\"url(#face)\"/>", 0.99 * R);
 
-        // Fingerprint ridges, faded in and out at the edges.
+        // The ridges, faded in and out at the edges.
         s.push_str("<g mask=\"url(#fade)\" fill-opacity=\"0.95\">\n");
         ridges(&mut s, &p);
         s.push_str("</g>\n");
@@ -386,7 +386,7 @@ fn build_svg(
     s
 }
 
-/// What a saved SVG fingerprint says about itself.
+/// What a saved SVG Digitalprint says about itself.
 pub struct SvgInfo {
     pub analysis: Option<Analysis>,
     pub hash: Option<Vec<u8>>,

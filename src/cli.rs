@@ -15,7 +15,7 @@
 use crate::dna::{self, Algo, Analysis, Progress};
 use crate::export::{self, ExportOptions, Format, LabelOptions};
 use crate::settings::Settings;
-use crate::filedna;
+use crate::dataprint;
 use crate::looks::{Backdrop, Tone};
 use crate::styles::Style;
 use std::collections::HashMap;
@@ -27,8 +27,8 @@ use std::time::Duration;
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 pub const COMMANDS: [&str; 21] = [
-    "fingerprint", "fp", "export", "hash", "info", "check", "verify", "compare", "algorithms", "hashes", "styles", "config", "help",
-    "encode", "file-dna", "pack", "decode", "recover", "unpack", "update", "version",
+    "digitalprint", "fp", "export", "hash", "info", "check", "verify", "compare", "algorithms", "hashes", "styles", "config", "help",
+    "encode", "dataprint", "pack", "decode", "recover", "unpack", "update", "version",
 ];
 
 pub fn is_command(s: &str) -> bool {
@@ -36,8 +36,8 @@ pub fn is_command(s: &str) -> bool {
 }
 
 const HELP: &str = "\
-Zanbaq - The Visual Fingerprint of Digital Files.
-Turn any file, folder or app into a unique visual fingerprint.
+Zanbaq - Visualizing the DNA of the Digital World.
+Turn any file, folder or app into a unique visual Digitalprint.
 
 USAGE
   zanbaq                                     open the window
@@ -45,15 +45,15 @@ USAGE
   zanbaq <COMMAND> [OPTIONS] ...             use it from the command line
 
 COMMANDS
-  fingerprint PATH... (also: fp)           save fingerprint pictures (PNG or SVG)
+  digitalprint PATH... (also: fp)           save Digitalprint pictures (PNG or SVG)
   hash PATH...                             print hashes, like shasum / md5
   info PATH...                             size, type, entropy, hash and DNA sequence
-  check SAVED [PATH] (also: verify)        read a saved fingerprint; with PATH, check if it still matches
+  check SAVED [PATH] (also: verify)        read a saved Digitalprint; with PATH, check if it still matches
   compare PATH_A PATH_B                    are two items identical?
   algorithms (also: hashes)                list every hash type
-  styles                                   list the 45 visual styles
-  encode PATH... (also: file-dna, pack)    File DNA: pack a whole file, folder or app into a picture
-  decode PICTURE... (also: recover)        File DNA: get the exact file, folder or app back
+  styles                                   list the 46 visual styles
+  encode PATH... (also: dataprint, pack)   Dataprint: pack a whole file, folder or app into a picture
+  decode PICTURE... (also: recover)        Dataprint: get the exact file, folder or app back
   config                                   show or change saved settings
   update [--check]                         check for a newer version and install it
   version (also: --version)                print the version
@@ -66,7 +66,7 @@ COMMON OPTIONS
   -V, --version        print the version
 
 WINDOW OPTIONS
-  --check SAVED [PATH]        open the window on a saved fingerprint and check PATH against it
+  --check SAVED [PATH]        open the window on a saved Digitalprint and check PATH against it
   --screenshot OUT.png [PATH] draw the window, save a picture of it and exit
 
 EXIT CODES
@@ -75,9 +75,9 @@ EXIT CODES
 
 fn help_for(cmd: &str) -> &'static str {
     match cmd {
-        "fingerprint" | "fp" | "export" => "\
-zanbaq fingerprint PATH... [OPTIONS]
-Save the fingerprint picture of each file, folder or app.
+        "digitalprint" | "fp" | "export" => "\
+zanbaq digitalprint PATH... [OPTIONS]
+Save the Digitalprint picture of each file, folder or app.
 
   -o, --output FILE     where to save (only with one PATH); the extension picks the format
   -d, --out-dir DIR     folder to save into, as NAME.dna.png / NAME.dna.svg (default: current folder)
@@ -99,7 +99,7 @@ Save the fingerprint picture of each file, folder or app.
       --plain           the picture only, nothing written underneath (same as --label none)
       --json, -q
 
-Example: zanbaq fingerprint report.pdf -f svg --label name,hash
+Example: zanbaq digitalprint report.pdf -f svg --label name,hash
          zanbaq fp *.zip -d prints -s 4k -H SHA-512",
         "hash" => "\
 zanbaq hash PATH... [-H NAME[,NAME...]] [--all] [--json]
@@ -111,16 +111,16 @@ Show the type, size, number of files, entropy, hash and DNA sequence.
   --all   also list every hash type",
         "check" | "verify" => "\
 zanbaq check SAVED.png|SAVED.svg [PATH] [--json]
-Read a saved fingerprint picture: its name, hash type, hash and when it was saved.
+Read a saved Digitalprint picture: its name, hash type, hash and when it was saved.
 With PATH, also check whether PATH still has the same content. The hash type is
 read from the picture; if the picture doesn't say, every hash type of the right
 length is tried. Exit code 0 = match, 1 = no match.",
         "compare" => "\
 zanbaq compare PATH_A PATH_B [-H NAME] [--json]
 Compare two items. Exit code 0 = identical content, 1 = different.",
-        "encode" | "file-dna" | "pack" => "\
+        "encode" | "dataprint" | "pack" => "\
 zanbaq encode FILE_OR_FOLDER... [OPTIONS]
-File DNA: pack the whole file into a PNG picture, so the exact file can be
+Dataprint: pack the whole file into a PNG picture, so the exact file can be
 recovered later with `zanbaq decode`. The bytes are compressed first
 (Zstandard, after delta normalisation when it helps; already-compact files are
 stored as is), laid out in a square picture with sides in steps of 64 pixels,
@@ -130,14 +130,14 @@ it was saved.
 Any file type works (the bytes are stored, whatever the extension). Folders
 and apps work too: every file, sub-folder, link and permission inside is kept.
 Any size works. Over 64 MB, the input is streamed (memory stays modest) into
-one DNA Deep picture: a PNG with four 16-bit channels, 8 bytes a pixel (a
+one Deep Dataprint picture: a PNG with four 16-bit channels, 8 bytes a pixel (a
 16384 × 16384 picture holds 2 GB). Or, with --big split, into a numbered set
-of pictures in the chosen look (NAME.filedna.part001.png, part002…, up to
+of pictures in the chosen look (NAME.dataprint.part001.png, part002…, up to
 64 MB each); keep them in one folder, and decoding any one finds the rest. Already-compressed files
 (jpg, png, mp4, zip…) stay about their own size.
 
   -o, --output FILE     where to save (only with one FILE)
-  -d, --out-dir DIR     folder to save into, as NAME.filedna.png
+  -d, --out-dir DIR     folder to save into, as NAME.dataprint.png
       --mode LOOK       one of 46 looks. Pixel looks: bases (DNA colours,
                         default), binary, gray, color, pastel, ocean, sunset,
                         forest, lavender, mint, rose, aurora, ember, nordic.
@@ -152,14 +152,14 @@ of pictures in the chosen look (NAME.filedna.part001.png, part002…, up to
       --scale N         enlarge 1 (own size), 2, 4 or 8 times; still recoverable
   -f, --format png|svg  picture type (or end the -o name in .svg); an SVG holds
                         the exact PNG and also recovers
-      --big one|split   for inputs over 64 MB: one DNA Deep picture (default)
+      --big one|split   for inputs over 64 MB: one Deep Dataprint picture (default)
                         or a set of pictures in the chosen look
-      --style STYLE     a fingerprint style instead of a File DNA look: makes a
-                        DNA Deep picture (any size) that shows the item's
-                        fingerprint in that style and holds the whole item
+      --style STYLE     a Digitalprint style instead of a Dataprint look: makes a
+                        Deep Dataprint picture (any size) that shows the item's
+                        Digitalprint in that style and holds the whole item
       --deep-look sharp|light|data
-                        how a DNA Deep picture shows its picture (the
-                        fingerprint, or for big inputs the File DNA look): sharp
+                        how a Deep Dataprint picture shows its picture (the
+                        Digitalprint, or for big inputs the Dataprint look): sharp
                         or light in the top bits of each channel, or data only
       --pack fast|smallest
                         fast (default): Zstandard, quick; smallest: Zstandard,
@@ -167,7 +167,7 @@ of pictures in the chosen look (NAME.filedna.part001.png, part002…, up to
       --json, -q",
         "decode" | "recover" | "unpack" => "\
 zanbaq decode PICTURE... [OPTIONS]
-File DNA: read a picture (PNG or SVG) made by `encode` or saved from the window
+Dataprint: read a picture (PNG or SVG) made by `encode` or saved from the window
 and write the exact original file, or rebuild the folder or app with everything
 inside it. Its size and SHA-256 are checked; a damaged or changed picture is
 refused.
@@ -178,7 +178,7 @@ refused.
       --json, -q",
         "styles" => "\
 zanbaq styles [--json]
-List the visual styles. Use one with: zanbaq fingerprint FILE --style mosaic",
+List the visual styles. Use one with: zanbaq digitalprint FILE --style mosaic",
         "update" => "\
 zanbaq update [--check]
 Look for a newer version of Zanbaq on GitHub (khalidt/Zanbaq) and
@@ -191,17 +191,17 @@ List every hash type, its size, family, and which one is the default.",
         "config" => "\
 zanbaq config [OPTIONS]
 Without options, show the saved settings. Options change them:
-  --default-hash NAME   hash type for new fingerprints
+  --default-hash NAME   hash type for new Digitalprints
   --label LIST          default label: name,hash,time,app, all or none
   --format FORMAT       default picture type: png or svg
   --size SIZE           default picture size, e.g. 2048 or 4k
   --background BG       default background: original, black, gray, white or transparent
   --tone TONE           default colour: color, grayscale or bw
-  --mode LOOK           default File DNA look: bases, binary, gray, color, pastel, ocean, sunset, forest, lavender, mint, rose, aurora, ember, nordic, an art shape (orbit, iris, hexgem, prism, helix, echo, mosaic, sunburst, maze, mandala, topography, tartan, spiral, honeycomb, glass, skyline, bubbles, burst, tunnel, dot-bloom, lily-gold, lily-line) or a digital-signal shape (circuit, chip, scope, waveform, spectrum, radar, terminal, barcode, wave-mesh, binary-shapes)
-  --file-scale N        default File DNA enlargement: 1, 2, 4 or 8
-  --file-pack P         default File DNA packing: fast or smallest
-  --file-big B          big inputs (over 64 MB): one (DNA Deep picture) or split
-  --file-deep-look L    how DNA Deep pictures look: sharp, light or data
+  --mode LOOK           default Dataprint look: bases, binary, gray, color, pastel, ocean, sunset, forest, lavender, mint, rose, aurora, ember, nordic, an art shape (orbit, iris, hexgem, prism, helix, echo, mosaic, sunburst, maze, mandala, topography, tartan, spiral, honeycomb, glass, skyline, bubbles, burst, tunnel, dot-bloom, lily-gold, lily-line) or a digital-signal shape (circuit, chip, scope, waveform, spectrum, radar, terminal, barcode, wave-mesh, binary-shapes)
+  --file-scale N        default Dataprint enlargement: 1, 2, 4 or 8
+  --file-pack P         default Dataprint packing: fast or smallest
+  --file-big B          big inputs (over 64 MB): one (Deep Dataprint picture) or split
+  --file-deep-look L    how Deep Dataprint pictures look: sharp, light or data
   --style STYLE         default visual style (see: zanbaq styles)
   --reset               go back to the original settings",
         _ => HELP,
@@ -378,12 +378,12 @@ fn tone_of(s: &str) -> Result<Tone, String> {
     Tone::from_name(s).ok_or_else(|| format!("Unknown tone \"{s}\". Use color, grayscale or bw."))
 }
 
-fn mode_of(s: &str) -> Result<filedna::Mode, String> {
-    filedna::Mode::from_name(s).ok_or_else(|| format!("Unknown File DNA look \"{s}\". Use bases, binary, gray, color, pastel, ocean, sunset, forest, lavender, mint, rose, aurora, ember, nordic, an art shape (orbit, iris, hexgem, prism, helix, echo, mosaic, sunburst, maze, mandala, topography, tartan, spiral, honeycomb, glass, skyline, bubbles, burst, tunnel, dot-bloom, lily-gold, lily-line) or a digital-signal shape (circuit, chip, scope, waveform, spectrum, radar, terminal, barcode, wave-mesh, binary-shapes)."))
+fn mode_of(s: &str) -> Result<dataprint::Mode, String> {
+    dataprint::Mode::from_name(s).ok_or_else(|| format!("Unknown Dataprint look \"{s}\". Use bases, binary, gray, color, pastel, ocean, sunset, forest, lavender, mint, rose, aurora, ember, nordic, an art shape (orbit, iris, hexgem, prism, helix, echo, mosaic, sunburst, maze, mandala, topography, tartan, spiral, honeycomb, glass, skyline, bubbles, burst, tunnel, dot-bloom, lily-gold, lily-line) or a digital-signal shape (circuit, chip, scope, waveform, spectrum, radar, terminal, barcode, wave-mesh, binary-shapes)."))
 }
 
-fn pack_of(v: &str) -> Result<filedna::Effort, String> {
-    filedna::Effort::from_name(v).ok_or_else(|| format!("Unknown packing \"{v}\". Use fast or smallest."))
+fn pack_of(v: &str) -> Result<dataprint::Effort, String> {
+    dataprint::Effort::from_name(v).ok_or_else(|| format!("Unknown packing \"{v}\". Use fast or smallest."))
 }
 
 fn scale_of(v: &str) -> Result<usize, String> {
@@ -391,7 +391,7 @@ fn scale_of(v: &str) -> Result<usize, String> {
         .trim_end_matches(['x', '×'])
         .parse::<usize>()
         .ok()
-        .filter(|k| filedna::SCALES.contains(k))
+        .filter(|k| dataprint::SCALES.contains(k))
         .ok_or_else(|| format!("Unknown scale \"{v}\". Use 1, 2, 4 or 8."))
 }
 
@@ -427,16 +427,16 @@ fn encode(a: &Args) -> Result<i32, String> {
         let want_svg = matches!(a.one("format"), Some(f) if f.eq_ignore_ascii_case("svg"))
             || output.as_ref().and_then(|o| o.extension()).map(|e| e.eq_ignore_ascii_case("svg")).unwrap_or(false);
         // Too big for one picture: a numbered set is written straight here.
-        let set_out = crate::fileparts::PartOut {
+        let set_out = crate::dataparts::PartOut {
             base: match &output {
                 Some(o) => o.with_extension(""),
-                None => dir.join(format!("{name}.filedna")),
+                None => dir.join(format!("{name}.dataprint")),
             },
             svg: want_svg,
         };
-        // Big inputs: one DNA Deep picture, or (with --big split, or when SVG
+        // Big inputs: one Deep Dataprint picture, or (with --big split, or when SVG
         // is asked for) a set of pictures in the chosen look.
-        let big = filedna::input_size(&path).map(|n| n > filedna::BIG).unwrap_or(false);
+        let big = dataprint::input_size(&path).map(|n| n > dataprint::BIG).unwrap_or(false);
         let split = match a.one("big") {
             Some(v) if v.eq_ignore_ascii_case("split") || v.eq_ignore_ascii_case("set") => true,
             Some(v) if v.eq_ignore_ascii_case("one") || v.eq_ignore_ascii_case("deep") => false,
@@ -444,19 +444,19 @@ fn encode(a: &Args) -> Result<i32, String> {
             None => s.big_split || want_svg,
         };
         // One rule, as in the window: the visual style chosen is what the
-        // picture shows. A fingerprint style (--style) makes a DNA Deep
-        // picture of that fingerprint, at any size; a File DNA look (--mode)
-        // packs the file into that look, and big files become DNA Deep
+        // picture shows. A Digitalprint style (--style) makes a Deep Dataprint
+        // picture of that Digitalprint, at any size; a Dataprint look (--mode)
+        // packs the file into that look, and big files become Deep Dataprint
         // pictures showing that same look.
-        let fingerprint = a.one("style").is_some();
-        if (big && !split) || fingerprint {
+        let digitalprint = a.one("style").is_some();
+        if (big && !split) || digitalprint {
             let out = match &output {
                 Some(o) => o.with_extension("png"),
-                None if fingerprint => dir.join(format!("{name}.dnadeep.png")),
-                None => dir.join(format!("{name}.filedna.png")),
+                None if digitalprint => dir.join(format!("{name}.deep-dataprint.png")),
+                None => dir.join(format!("{name}.dataprint.png")),
             };
             let look = match a.one("deep-look") {
-                Some(v) => crate::filedeep::DeepLook::from_name(v).ok_or(format!("Unknown --deep-look \"{v}\". Use sharp, light or data."))?,
+                Some(v) => crate::dataprint_deep::DeepLook::from_name(v).ok_or(format!("Unknown --deep-look \"{v}\". Use sharp, light or data."))?,
                 None => s.deep_look,
             };
             let style = match a.one("style") {
@@ -464,19 +464,19 @@ fn encode(a: &Args) -> Result<i32, String> {
                 None => s.style,
             };
             match with_progress(&format!("Packing {name}"), quiet, |p| {
-                let visual = if look == crate::filedeep::DeepLook::Data {
+                let visual = if look == crate::dataprint_deep::DeepLook::Data {
                     None
-                } else if fingerprint {
-                    // The item's own fingerprint, in the chosen visual style.
+                } else if digitalprint {
+                    // The item's own Digitalprint, in the chosen visual style.
                     let analysis = dna::analyze(&path, &[s.default_algo], p)?;
-                    crate::filedeep::fingerprint_visual(&analysis, style, look)
+                    crate::dataprint_deep::digitalprint_visual(&analysis, style, look)
                 } else {
-                    // The File DNA look, as its preview shows it.
-                    let preview = filedna::preview_big(&path, mode, effort, None)?;
-                    let (w, _, rgba) = filedna::preview(&preview, 2048);
-                    crate::filedeep::image_visual(crate::render::Art { size: w, rgba }, look)
+                    // The Dataprint look, as its preview shows it.
+                    let preview = dataprint::preview_big(&path, mode, effort, None)?;
+                    let (w, _, rgba) = dataprint::preview(&preview, 2048);
+                    crate::dataprint_deep::image_visual(crate::render::Art { size: w, rgba }, look)
                 };
-                crate::filedeep::encode(&path, effort, &out, Some(p), visual.as_ref())
+                crate::dataprint_deep::encode(&path, effort, &out, Some(p), visual.as_ref())
             }) {
                 Ok(info) => {
                     let pct = info.picture_bytes as f64 / info.original.max(1) as f64 * 100.0;
@@ -494,7 +494,7 @@ fn encode(a: &Args) -> Result<i32, String> {
                     } else {
                         println!("{}  →  {}", name, out.display());
                         println!(
-                            "  {}×{} DNA Deep picture (4 × 16-bit channels) · {} {} → picture {} ({pct:.0}%) · Zstandard compression",
+                            "  {}×{} Deep Dataprint picture (4 × 16-bit channels) · {} {} → picture {} ({pct:.0}%) · Zstandard compression",
                             info.side,
                             info.side,
                             match &info.folder {
@@ -515,9 +515,9 @@ fn encode(a: &Args) -> Result<i32, String> {
         }
         let enc = match with_progress(&format!("Packing {name}"), quiet, |p| {
             if big {
-                crate::fileparts::encode_stream(&path, mode, effort, Some(p), Some(set_out))
+                crate::dataparts::encode_stream(&path, mode, effort, Some(p), Some(set_out))
             } else {
-                filedna::encode_to(&path, mode, effort, Some(p), Some(set_out))
+                dataprint::encode_to(&path, mode, effort, Some(p), Some(set_out))
             }
         }) {
             Ok(e) => e,
@@ -570,8 +570,8 @@ fn encode(a: &Args) -> Result<i32, String> {
         let out = match &output {
             Some(o) if o.extension().is_none() => o.with_extension(ext),
             Some(o) => o.clone(),
-            None if k > 1 => dir.join(format!("{name}.filedna@{k}x.{ext}")),
-            None => dir.join(format!("{name}.filedna.{ext}")),
+            None if k > 1 => dir.join(format!("{name}.dataprint@{k}x.{ext}")),
+            None => dir.join(format!("{name}.dataprint.{ext}")),
         };
         // An SVG holds the 1× PNG and shows it k times bigger.
         let png = if svg {
@@ -647,7 +647,7 @@ fn decode(a: &Args) -> Result<i32, String> {
     let mut json = Vec::new();
     let mut failed = false;
     for input in &a.pos {
-        let opened = match filedna::open(Path::new(input)) {
+        let opened = match dataprint::open(Path::new(input)) {
             Ok(o) => o,
             Err(e) => {
                 eprintln!("{input}: {e}");
@@ -834,14 +834,14 @@ pub fn run(raw: &[String]) -> i32 {
         Some(c) => (c, &raw[1..]),
     };
     let result = parse(rest).and_then(|a| match cmd {
-        "fingerprint" | "fp" | "export" => fingerprint(&a),
+        "digitalprint" | "fp" | "export" => digitalprint(&a),
         "hash" => hash(&a),
         "info" => info(&a),
         "check" | "verify" => check(&a),
         "compare" => compare(&a),
         "algorithms" | "hashes" => algorithms(&a),
         "styles" => styles(&a),
-        "encode" | "file-dna" | "pack" => encode(&a),
+        "encode" | "dataprint" | "pack" => encode(&a),
         "decode" | "recover" | "unpack" => decode(&a),
         "config" => config(&a),
         "update" => update(&a),
@@ -868,8 +868,8 @@ pub fn run(raw: &[String]) -> i32 {
     }
 }
 
-fn fingerprint(a: &Args) -> Result<i32, String> {
-    need(a, 1, "fingerprint")?;
+fn digitalprint(a: &Args) -> Result<i32, String> {
+    need(a, 1, "digitalprint")?;
     let s = Settings::load();
     let algo = algos_of(a, &s)?[0];
     let output = a.one("output").map(PathBuf::from);
@@ -1081,7 +1081,7 @@ fn info(a: &Args) -> Result<i32, String> {
 fn check(a: &Args) -> Result<i32, String> {
     need(a, 1, "check")?;
     let pic = Path::new(&a.pos[0]);
-    let l = export::load_fingerprint(pic).map_err(|e| format!("{}: {e}", pic.display()))?;
+    let l = export::load_digitalprint(pic).map_err(|e| format!("{}: {e}", pic.display()))?;
     let Some(hash) = l.hash.clone() else {
         if a.has("json") {
             println!("{{\"picture\":{},\"dna\":false}}", js(&a.pos[0]));
@@ -1118,7 +1118,7 @@ fn check(a: &Args) -> Result<i32, String> {
             verdict.as_ref().map(|v| v.0.to_string()).unwrap_or("null".into())
         );
     } else {
-        println!("Saved fingerprint  {}", pic.display());
+        println!("Saved Fileprint    {}", pic.display());
         if let Some(n) = &l.name {
             println!("  Made from        {n}");
         }
@@ -1132,8 +1132,8 @@ fn check(a: &Args) -> Result<i32, String> {
         }
         println!("  Picture          {}×{}", l.width, l.height);
         match &verdict {
-            Some((true, al, name)) => println!("MATCH: {name} is the item this fingerprint was made from ({}).", al.map(|x| x.label()).unwrap_or("")),
-            Some((false, _, name)) => println!("NO MATCH: {name} doesn't have the content this fingerprint was made from."),
+            Some((true, al, name)) => println!("MATCH: {name} is the item this Digitalprint was made from ({}).", al.map(|x| x.label()).unwrap_or("")),
+            Some((false, _, name)) => println!("NO MATCH: {name} doesn't have the content this Digitalprint was made from."),
             None => {}
         }
     }
@@ -1258,7 +1258,7 @@ fn config(a: &Args) -> Result<i32, String> {
         changed = true;
     }
     if let Some(v) = a.one("file-deep-look") {
-        s.deep_look = crate::filedeep::DeepLook::from_name(v).ok_or(format!("Unknown --file-deep-look \"{v}\". Use sharp, light or data."))?;
+        s.deep_look = crate::dataprint_deep::DeepLook::from_name(v).ok_or(format!("Unknown --file-deep-look \"{v}\". Use sharp, light or data."))?;
         changed = true;
     }
     if let Some(v) = a.one("file-big") {
@@ -1286,7 +1286,7 @@ fn config(a: &Args) -> Result<i32, String> {
     }
     if a.has("json") {
         println!(
-            "{{\"default_hash\":{},\"label\":{},\"format\":{},\"size\":{},\"background\":{},\"tone\":{},\"file_dna\":{},\"file_dna_scale\":{},\"file_dna_packing\":{},\"style\":{},\"file\":{}}}",
+            "{{\"default_hash\":{},\"label\":{},\"format\":{},\"size\":{},\"background\":{},\"tone\":{},\"dataprint\":{},\"dataprint_scale\":{},\"dataprint_packing\":{},\"style\":{},\"file\":{}}}",
             js(s.default_algo.label()),
             js(&label_text(&s.label)),
             js(s.format.ext()),
@@ -1309,9 +1309,9 @@ fn config(a: &Args) -> Result<i32, String> {
         println!("Size           {}", s.size);
         println!("Background     {}", s.backdrop.label());
         println!("Colour         {}", s.tone.label());
-        println!("File DNA look  {}", s.file_mode.label());
-        println!("File DNA scale {}×", s.file_scale);
-        println!("File DNA pack  {}", s.file_pack.label());
+        println!("Dataprint look  {}", s.file_mode.label());
+        println!("Dataprint scale {}×", s.file_scale);
+        println!("Dataprint pack  {}", s.file_pack.label());
         println!("Style          {}", s.style.label());
         if let Some(p) = Settings::location() {
             println!("Stored in      {}", p.display());

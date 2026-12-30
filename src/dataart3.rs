@@ -10,10 +10,10 @@
 //
 // Commercial use is prohibited.
 
-//! File DNA art shapes after the geometry styles: Wave mesh, Binary shapes
+//! Dataprint art shapes after the geometry styles: Wave mesh, Binary shapes
 //! and Dot bloom, and the two lilies: Gold lily and Line lily.
 //!
-//! Same scheme as `fileart2` (whose `Ctx` hands these shapes over to
+//! Same scheme as `dataart2` (whose `Ctx` hands these shapes over to
 //! `Shape3`): the packed file is cut into 4-bit pieces placed on the shape's
 //! data pixels in a fixed order, every other pixel is decoration. The shapes
 //! depend only on the picture's side and use plain arithmetic (`dsin`, `sqrt`),
@@ -21,13 +21,13 @@
 //! angle is needed to find nearby dots, the exact choice is still made with
 //! plain arithmetic among a generous set of candidates.
 
-use crate::fileart::dsin;
-use crate::filedna::Mode;
+use crate::dataart::dsin;
+use crate::dataprint::Mode;
 
 const TAU: f64 = std::f64::consts::TAU;
 const PI: f64 = std::f64::consts::PI;
 
-// Decoration palette entries (shared numbering with `fileart2`).
+// Decoration palette entries (shared numbering with `dataart2`).
 const BG: u8 = 16;
 const BG2: u8 = 17;
 const LINE: u8 = 18;

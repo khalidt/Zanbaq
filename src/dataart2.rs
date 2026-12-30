@@ -10,11 +10,11 @@
 //
 // Commercial use is prohibited.
 
-//! More File DNA art shapes, after the visual styles, and digital-signal
+//! More Dataprint art shapes, after the visual styles, and digital-signal
 //! shapes (circuit board, microchip, oscilloscope, waveform, spectrum,
 //! radar, terminal, barcode).
 //!
-//! Same scheme as `fileart`: the packed file is cut into 4-bit pieces placed
+//! Same scheme as `dataart`: the packed file is cut into 4-bit pieces placed
 //! on the shape's data pixels (palette entries 0-15) in a fixed order; all
 //! other pixels are decoration (16 and up). Each shape is described by
 //! * which pixels can hold data and in what order (`Ctx::slot`),
@@ -23,8 +23,8 @@
 //! Everything depends only on the picture's side and uses plain arithmetic,
 //! so a picture made on one computer decodes on any other.
 
-use crate::fileart::{centred, dsin, hash, turn};
-use crate::filedna::Mode;
+use crate::dataart::{centred, dsin, hash, turn};
+use crate::dataprint::Mode;
 
 const BG: u8 = 16;
 const BG2: u8 = 17;
@@ -109,7 +109,7 @@ pub fn info(mode: Mode) -> Option<(&'static str, &'static str, &'static str)> {
         Mode::Bubbles => ("Bubbles", "bubbles", "Bubbles: the file fills circles of every size, largest first."),
         Mode::Burst => ("Burst", "burst", "A burst: the file fills spikes of different lengths around a bright core."),
         Mode::Tunnel => ("Dash tunnel", "tunnel", "A tunnel of dashes: the file fills rings of dashes around a dark centre."),
-        _ => return crate::fileart3::info(mode),
+        _ => return crate::dataart3::info(mode),
     })
 }
 
@@ -315,7 +315,7 @@ pub fn palette(mode: Mode) -> Vec<[u8; 3]> {
         out[LIGHT as usize] = [70, 74, 86];
         out[DARK as usize] = [3, 6, 8];
     }
-    crate::fileart3::palette(mode, &mut out);
+    crate::dataart3::palette(mode, &mut out);
     let tag = MODES.iter().position(|m| *m == mode).unwrap_or(0) as u8;
     out[255] = [100 + tag, 0x44, 0x4E];
     out
@@ -462,8 +462,8 @@ struct Ctx {
     strip: bool,
     /// Oscilloscope: for each column, every channel's (centre y, half height).
     traces: Vec<[(f64, f64); 4]>,
-    /// The geometry-style shapes, worked out in `fileart3`.
-    three: Option<crate::fileart3::Shape3>,
+    /// The geometry-style shapes, worked out in `dataart3`.
+    three: Option<crate::dataart3::Shape3>,
 }
 
 /// Oscilloscope channel colours: yellow, cyan, magenta, green.
@@ -507,7 +507,7 @@ impl Ctx {
             legacy,
             strip,
             traces: Vec::new(),
-            three: crate::fileart3::Shape3::new(mode, s, gen < 2),
+            three: crate::dataart3::Shape3::new(mode, s, gen < 2),
         };
         let inner = (s - 2 * m).max(1) as f64;
         match mode {
@@ -1606,14 +1606,14 @@ pub fn extract(mode: Mode, s: usize, img: &[u8]) -> Vec<u8> {
         out
     };
     let out = read(Ctx::new(mode, s).path());
-    if mode == Mode::WaveMesh && !out.starts_with(crate::filedna::MAGIC) {
+    if mode == Mode::WaveMesh && !out.starts_with(crate::dataprint::MAGIC) {
         // A Wave mesh picture from v1.26.0 (dashed outer lines).
         return read(Ctx::new_with(mode, s, 1).path());
     }
-    if mode == Mode::Scope && !out.starts_with(crate::filedna::MAGIC) {
+    if mode == Mode::Scope && !out.starts_with(crate::dataprint::MAGIC) {
         // An oscilloscope picture from v1.24.0-v1.24.4, or from before v1.24.
         let strip = read(Ctx::new_with(mode, s, 1).path());
-        if strip.starts_with(crate::filedna::MAGIC) {
+        if strip.starts_with(crate::dataprint::MAGIC) {
             return strip;
         }
         return read(Ctx::new_with(mode, s, 0).path());
@@ -1642,7 +1642,7 @@ mod tests {
 
     /// A picture laid out with layout generation `gen` reads back through `extract`.
     fn round_trip(mode: Mode, s: usize, gen: u8) {
-        let mut data = crate::filedna::MAGIC.to_vec();
+        let mut data = crate::dataprint::MAGIC.to_vec();
         let mut v = 7u32;
         while data.len() < 3000 {
             v = v.wrapping_mul(1_103_515_245).wrapping_add(12_345);

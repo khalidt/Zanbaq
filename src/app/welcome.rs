@@ -11,7 +11,7 @@
 // Commercial use is prohibited.
 
 //! The welcome screen: shown on start and whenever every tab is closed.
-//! A fingerprint backdrop in the app's own style, the version, quick actions,
+//! A Digitalprint backdrop in the app's own style, the version, quick actions,
 //! recently opened items, and the light / dark theme switch.
 
 use super::*;
@@ -25,7 +25,7 @@ impl DnaApp {
         self.tabs.len() == 1 && self.active_is_empty()
     }
 
-    /// A decorative fingerprint drawn from the app's own name, faded at its edge.
+    /// A decorative Digitalprint drawn from the app's own name, faded at its edge.
     fn backdrop(&mut self, ctx: &egui::Context) -> egui::TextureId {
         if let Some(t) = &self.backdrop {
             return t.id();
@@ -181,7 +181,7 @@ impl DnaApp {
         let painter = ui.painter().clone();
         painter.rect_filled(rect, CornerRadius::ZERO, pal().bg);
 
-        // Background: a faint dot grid and a large fingerprint in the app's style.
+        // Background: a faint dot grid and a large Digitalprint in the app's style.
         let dot = if is_light() { Color32::from_black_alpha(18) } else { Color32::from_white_alpha(10) };
         let step = 28.0;
         let mut y = rect.top() + step * 0.5;
@@ -259,7 +259,7 @@ impl DnaApp {
         h.add_space(2.0);
         h.add(
             egui::Label::new(
-                RichText::new("The Visual Fingerprint of Digital Files").size(16.0).color(pal().muted),
+                RichText::new("Visualizing the DNA of the Digital World.").size(16.0).color(pal().muted),
             )
             .wrap(),
         );
