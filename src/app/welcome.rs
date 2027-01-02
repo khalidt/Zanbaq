@@ -259,7 +259,7 @@ impl DnaApp {
         h.add_space(2.0);
         h.add(
             egui::Label::new(
-                RichText::new("Visualizing the DNA of the Digital World.").size(16.0).color(pal().muted),
+                RichText::new("Visualizing the DNA of the Digital Content.").size(16.0).color(pal().muted),
             )
             .wrap(),
         );

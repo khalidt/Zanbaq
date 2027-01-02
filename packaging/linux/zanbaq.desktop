@@ -2,7 +2,7 @@
 Type=Application
 Name=Zanbaq
 GenericName=File Digitalprint
-Comment=Visualizing the DNA of the Digital World.
+Comment=Visualizing the DNA of the Digital Content.
 Exec=zanbaq %F
 Icon=zanbaq
 Terminal=false

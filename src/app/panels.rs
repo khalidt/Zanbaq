@@ -31,7 +31,7 @@ impl DnaApp {
             ui.vertical(|ui| {
                 ui.add_space(1.0);
                 ui.label(RichText::new("Zanbaq").size(20.0).strong().color(pal().text));
-                ui.label(RichText::new("Visualizing the DNA of the Digital World.").size(11.5).color(pal().muted));
+                ui.label(RichText::new("Visualizing the DNA of the Digital Content.").size(11.5).color(pal().muted));
             });
             ui.add_space(8.0);
             pill(ui, &format!("v{VERSION}"), pal().accent_ink);

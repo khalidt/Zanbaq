@@ -36,7 +36,7 @@ pub fn is_command(s: &str) -> bool {
 }
 
 const HELP: &str = "\
-Zanbaq - Visualizing the DNA of the Digital World.
+Zanbaq - Visualizing the DNA of the Digital Content.
 Turn any file, folder or app into a unique visual Digitalprint.
 
 USAGE
