@@ -219,7 +219,7 @@ sudo apt-get install libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libx11
 
 Copyright (C) 2026 Khalid Alkhaldi.
 
-Zanbaq is source-available under the [PolyForm Noncommercial License 1.0.0](LICENSE). You may use, study, change and share it for any noncommercial purpose, such as personal use, research, education, and use by charities and public institutions. **Commercial use is prohibited.** For commercial licensing, contact k.t.alkhaldi@gmail.com.
+Zanbaq is source-available under the [PolyForm Noncommercial License 1.0.0](LICENSE). You may use, study, change and share it for any noncommercial purpose, such as personal use, research, education, and use by charities and public institutions. **Commercial use is prohibited.**
 
 Zanbaq is provided as is, without any warranty.
 
