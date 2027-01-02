@@ -5,7 +5,7 @@
 <h1 align="center">Zanbaq</h1>
 
 <p align="center">
-  <strong>Visualizing the DNA of the Digital World.</strong>
+  <strong>Visualizing the DNA of the Digital Content.</strong>
 </p>
 
 <p align="center">
