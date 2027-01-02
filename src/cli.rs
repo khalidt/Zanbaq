@@ -26,9 +26,9 @@ use std::time::Duration;
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
-pub const COMMANDS: [&str; 21] = [
+pub const COMMANDS: [&str; 22] = [
     "digitalprint", "fp", "export", "hash", "info", "check", "verify", "compare", "algorithms", "hashes", "styles", "config", "help",
-    "encode", "dataprint", "pack", "decode", "recover", "unpack", "update", "version",
+    "encode", "dataprint", "pack", "decode", "recover", "unpack", "update", "version", "keys",
 ];
 
 pub fn is_command(s: &str) -> bool {
@@ -54,6 +54,7 @@ COMMANDS
   styles                                   list the 47 visual styles
   encode PATH... (also: dataprint, pack)   Dataprint: pack a whole file, folder or app into a picture
   decode PICTURE... (also: recover)        Dataprint: get the exact file, folder or app back
+  keys [COMMAND]                           keys for encrypted Dataprints (zanbaq help keys)
   config                                   show or change saved settings
   update [--check]                         check for a newer version and install it
   version (also: --version)                print the version
@@ -164,7 +165,21 @@ of pictures in the chosen look (NAME.dataprint.part001.png, part002…, up to
       --pack fast|smallest
                         fast (default): Zstandard, quick; smallest: Zstandard,
                         xz and Brotli race and the smallest wins (slower)
-      --json, -q",
+      --json, -q
+
+ENCRYPTION (optional)
+      --encrypt         encrypt the data inside the picture (asks for a
+                        password unless --to is given)
+      --password        unlock with a password (asked twice, at least 8
+                        characters; or set ZANBAQ_PASSWORD). Argon2id protects it.
+      --to KEY          also (or only) unlock with a key: one of yours or a
+                        contact's, by name or fingerprint; repeat for several.
+                        Hybrid post-quantum: X25519 + ML-KEM-768.
+      --cipher NAME     xchacha20-poly1305 (default), aes-256-gcm,
+                        chacha20-poly1305, aes-256-gcm-siv, aes-256-ocb3,
+                        deoxys-ii-256 or ascon-aead128
+An encrypted picture shows nothing about the item on the outside (no name,
+no hash). Encrypted items over 64 MB are saved as one Deep Dataprint picture.",
         "decode" | "recover" | "unpack" => "\
 zanbaq decode PICTURE... [OPTIONS]
 Dataprint: read a picture (PNG or SVG) made by `encode` or saved from the window
@@ -175,7 +190,22 @@ refused.
   -o, --output PATH     where to write (only with one PICTURE); default: the original name
   -d, --out-dir DIR     folder to write into
       --force           replace a file, or restore into a folder that already exists
-      --json, -q",
+      --json, -q
+An encrypted picture is unlocked with a matching key from `zanbaq keys` when
+there is one; otherwise the password is asked for (or read from ZANBAQ_PASSWORD).",
+        "keys" => "\
+zanbaq keys [COMMAND]
+Keys for encrypted Dataprints: hybrid post-quantum key pairs (X25519 +
+ML-KEM-768). Share your public key; anyone with it can encrypt a Dataprint
+only you can open. Keys live in the keys folder next to the settings.
+
+  zanbaq keys                         list your keys and contacts
+  zanbaq keys new NAME                make a new key pair
+  zanbaq keys public NAME [-o FILE]   print (or save) a key's public key to share
+  zanbaq keys add NAME KEY|FILE       add a contact's public key
+  zanbaq keys forget NAME             take one of your keys or a contact off this computer
+  zanbaq keys backup NAME -o FILE     save a password-protected backup of your key
+  zanbaq keys restore FILE            bring back a key from a backup",
         "styles" => "\
 zanbaq styles [--json]
 List the visual styles. Use one with: zanbaq digitalprint FILE --style mosaic",
@@ -238,8 +268,10 @@ fn parse(raw: &[String]) -> Result<Args, String> {
         ("-H", "hash"),
         ("--hash", "hash"),
     ];
-    const MORE_VALUED: [&str; 13] = ["label", "default-hash", "style", "tone", "mode", "scale", "file-scale", "pack", "file-pack", "big", "file-big", "deep-look", "file-deep-look"];
-    const FLAGS: [(&str, &str); 12] = [
+    const MORE_VALUED: [&str; 15] = ["label", "default-hash", "style", "tone", "mode", "scale", "file-scale", "pack", "file-pack", "big", "file-big", "deep-look", "file-deep-look", "to", "cipher"];
+    const FLAGS: [(&str, &str); 14] = [
+        ("--encrypt", "encrypt"),
+        ("--password", "password"),
         ("--all", "all"),
         ("--json", "json"),
         ("--plain", "plain"),
@@ -419,6 +451,8 @@ fn encode(a: &Args) -> Result<i32, String> {
         std::fs::create_dir_all(&dir).map_err(|e| format!("Can't make folder {}: {e}", dir.display()))?;
     }
     let quiet = a.has("quiet") || a.has("json");
+    let seal = seal_spec(a, &s)?;
+    let lock_note = seal.as_ref().map(|s| format!(" · encrypted ({})", s.cipher.label())).unwrap_or_default();
     let mut json = Vec::new();
     let mut failed = false;
     for input in &a.pos {
@@ -441,8 +475,11 @@ fn encode(a: &Args) -> Result<i32, String> {
             Some(v) if v.eq_ignore_ascii_case("split") || v.eq_ignore_ascii_case("set") => true,
             Some(v) if v.eq_ignore_ascii_case("one") || v.eq_ignore_ascii_case("deep") => false,
             Some(v) => return Err(format!("Unknown --big \"{v}\". Use one or split.")),
-            None => s.big_split || want_svg,
+            None => (s.big_split || want_svg) && seal.is_none(),
         };
+        if split && big && seal.is_some() {
+            return Err("A set of pictures can't be encrypted. Leave out --big split: encrypted big items are saved as one Deep Dataprint picture.".into());
+        }
         // One rule, as in the window: the visual style chosen is what the
         // picture shows. A Digitalprint style (--style) makes a Deep Dataprint
         // picture of that Digitalprint, at any size; a Dataprint look (--mode)
@@ -476,7 +513,7 @@ fn encode(a: &Args) -> Result<i32, String> {
                     let (w, _, rgba) = dataprint::preview(&preview, 2048);
                     crate::dataprint_deep::image_visual(crate::render::Art { size: w, rgba }, look)
                 };
-                crate::dataprint_deep::encode(&path, effort, &out, Some(p), visual.as_ref())
+                crate::dataprint_deep::encode(&path, effort, &out, Some(p), visual.as_ref(), seal.as_ref())
             }) {
                 Ok(info) => {
                     let pct = info.picture_bytes as f64 / info.original.max(1) as f64 * 100.0;
@@ -494,7 +531,7 @@ fn encode(a: &Args) -> Result<i32, String> {
                     } else {
                         println!("{}  →  {}", name, out.display());
                         println!(
-                            "  {}×{} Deep Dataprint picture (4 × 16-bit channels) · {} {} → picture {} ({pct:.0}%) · Zstandard compression",
+                            "  {}×{} Deep Dataprint picture (4 × 16-bit channels) · {} {} → picture {} ({pct:.0}%) · Zstandard compression{lock_note}",
                             info.side,
                             info.side,
                             match &info.folder {
@@ -517,10 +554,26 @@ fn encode(a: &Args) -> Result<i32, String> {
             if big {
                 crate::dataparts::encode_stream(&path, mode, effort, Some(p), Some(set_out))
             } else {
-                dataprint::encode_to(&path, mode, effort, Some(p), Some(set_out))
+                // Encrypted pictures can't be a set, so nothing is written yet.
+                dataprint::encode_to(&path, mode, effort, Some(p), if seal.is_some() { None } else { Some(set_out) })
             }
         }) {
-            Ok(e) => e,
+            Ok(e) => match &seal {
+                Some(_) if e.parts.is_some() => {
+                    eprintln!("{input}: too big to encrypt into one {} picture. Use a pixel look (such as --mode bases) or --style for a Deep Dataprint picture.", mode.label());
+                    failed = true;
+                    continue;
+                }
+                Some(spec) => match e.sealed(spec) {
+                    Ok(s) => s,
+                    Err(err) => {
+                        eprintln!("{input}: {err}");
+                        failed = true;
+                        continue;
+                    }
+                },
+                None => e,
+            },
             Err(e) => {
                 eprintln!("{input}: {e}");
                 failed = true;
@@ -595,7 +648,7 @@ fn encode(a: &Args) -> Result<i32, String> {
         let pct = png.len() as f64 / enc.original.max(1) as f64 * 100.0;
         if a.has("json") {
             json.push(format!(
-                "{{\"input\":{},\"output\":{},\"look\":{},\"scale\":{},\"width\":{},\"height\":{},\"file_bytes\":{},\"packed_bytes\":{},\"picture_bytes\":{},\"method\":{},\"sha256\":{},\"folder\":{}}}",
+                "{{\"input\":{},\"output\":{},\"look\":{},\"scale\":{},\"width\":{},\"height\":{},\"file_bytes\":{},\"packed_bytes\":{},\"picture_bytes\":{},\"method\":{},\"sha256\":{},\"folder\":{},\"encrypted\":{}}}",
                 js(input),
                 js(&out.display().to_string()),
                 js(mode.id()),
@@ -607,12 +660,13 @@ fn encode(a: &Args) -> Result<i32, String> {
                 png.len(),
                 js(enc.method.label()),
                 js(&dna::to_hex(&enc.sha256)),
-                enc.folder.map(|f| format!("{{\"files\":{},\"folders\":{},\"links\":{},\"skipped\":{}}}", f.files, f.folders, f.links, f.skipped)).unwrap_or("null".into())
+                enc.folder.map(|f| format!("{{\"files\":{},\"folders\":{},\"links\":{},\"skipped\":{}}}", f.files, f.folders, f.links, f.skipped)).unwrap_or("null".into()),
+                enc.encrypted.map(|c| js(c.id())).unwrap_or("null".into())
             ));
         } else {
             println!("{}  →  {}", name, out.display());
             println!(
-                "  {}×{} {} {}{} · {} {} → picture {} ({pct:.0}%) · {}",
+                "  {}×{} {} {}{} · {} {} → picture {} ({pct:.0}%) · {}{lock_note}",
                 enc.width * k,
                 enc.height * k,
                 mode.label(),
@@ -646,8 +700,27 @@ fn decode(a: &Args) -> Result<i32, String> {
     }
     let mut json = Vec::new();
     let mut failed = false;
+    let ring = crate::keys::Keyring::load();
+    let mut password: Option<zeroize::Zeroizing<String>> = std::env::var("ZANBAQ_PASSWORD").ok().map(zeroize::Zeroizing::new);
     for input in &a.pos {
-        let opened = match dataprint::open(Path::new(input)) {
+        let mut tries = 0;
+        let opened = loop {
+            let unlock = crate::seal::Unlock { password: password.as_deref().map(|s| s.as_str()), keys: &ring.mine };
+            match dataprint::open_with(Path::new(input), &unlock) {
+                Err(e) if (e == crate::seal::NEEDS_PASSWORD || e == crate::seal::WRONG_PASSWORD) && tries < 3 && std::io::stdin().is_terminal() => {
+                    if e == crate::seal::WRONG_PASSWORD {
+                        eprintln!("{e}");
+                    }
+                    tries += 1;
+                    match rpassword::prompt_password(format!("Password for {input}: ")) {
+                        Ok(p) => password = Some(zeroize::Zeroizing::new(p)),
+                        Err(err) => break Err(err.to_string()),
+                    }
+                }
+                r => break r,
+            }
+        };
+        let opened = match opened {
             Ok(o) => o,
             Err(e) => {
                 eprintln!("{input}: {e}");
@@ -736,7 +809,7 @@ fn decode(a: &Args) -> Result<i32, String> {
         } else {
             println!("{}  →  {}", input, out.display());
             println!(
-                "  recovered {} ({}) · {} look{}, {} · SHA-256 verified",
+                "  recovered {} ({}) · {} look{}, {}{} · SHA-256 verified",
                 rec.name,
                 match &folder {
                     Some(f) => format!("folder: {}", f.describe()),
@@ -744,7 +817,8 @@ fn decode(a: &Args) -> Result<i32, String> {
                 },
                 rec.mode.label(),
                 if rec.scale > 1 { format!(" at {}×", rec.scale) } else { String::new() },
-                rec.method.label()
+                rec.method.label(),
+                rec.encrypted.map(|c| format!(" · decrypted ({})", c.label())).unwrap_or_default()
             );
         }
     }
@@ -752,6 +826,139 @@ fn decode(a: &Args) -> Result<i32, String> {
         println!("[{}]", json.join(","));
     }
     Ok(if failed { 2 } else { 0 })
+}
+
+/// A password from ZANBAQ_PASSWORD, or asked for (twice, when making one).
+fn ask_password(new: bool) -> Result<zeroize::Zeroizing<String>, String> {
+    let p = match std::env::var("ZANBAQ_PASSWORD") {
+        Ok(p) => zeroize::Zeroizing::new(p),
+        Err(_) => {
+            if !std::io::stdin().is_terminal() {
+                return Err("A password is needed: run this in a terminal, or set ZANBAQ_PASSWORD.".into());
+            }
+            let p = zeroize::Zeroizing::new(rpassword::prompt_password("Password: ").map_err(|e| e.to_string())?);
+            if new {
+                let q = zeroize::Zeroizing::new(rpassword::prompt_password("Repeat the password: ").map_err(|e| e.to_string())?);
+                if *p != *q {
+                    return Err("The passwords don't match.".into());
+                }
+            }
+            p
+        }
+    };
+    if new && p.chars().count() < 8 {
+        return Err("Use a password of at least 8 characters (a few unrelated words work well).".into());
+    }
+    Ok(p)
+}
+
+/// What --encrypt, --password, --to and --cipher ask for.
+fn seal_spec(a: &Args, s: &Settings) -> Result<Option<crate::seal::Spec>, String> {
+    let to: Vec<String> = a.opts.get("to").cloned().unwrap_or_default();
+    if !a.has("encrypt") && !a.has("password") && to.is_empty() && a.one("cipher").is_none() {
+        return Ok(None);
+    }
+    let cipher = match a.one("cipher") {
+        Some(c) => crate::seal::Cipher::from_name(c).ok_or(format!("Unknown --cipher \"{c}\". Use one of: {}.", crate::seal::Cipher::names()))?,
+        None => s.seal_cipher,
+    };
+    let ring = crate::keys::Keyring::load();
+    let mut recipients = Vec::new();
+    for t in &to {
+        let r = ring.find(t).ok_or(format!("No key called \"{t}\". See them with: zanbaq keys"))?;
+        recipients.push(r.public);
+    }
+    let password = if a.has("password") || to.is_empty() { Some(ask_password(true)?) } else { None };
+    Ok(Some(crate::seal::Spec { cipher, password, recipients }))
+}
+
+fn keys(a: &Args) -> Result<i32, String> {
+    let mut ring = crate::keys::Keyring::load();
+    let sub = a.pos.first().map(|s| s.as_str()).unwrap_or("list");
+    let arg = |i: usize, what: &str| a.pos.get(i).cloned().ok_or(format!("Say which {what}. See: zanbaq help keys"));
+    let find = |ring: &crate::keys::Keyring, w: &str| ring.find(w).ok_or(format!("No key called \"{w}\". See them with: zanbaq keys"));
+    match sub {
+        "list" | "ls" => {
+            if a.has("json") {
+                let list: Vec<String> = ring
+                    .recipients()
+                    .iter()
+                    .map(|r| format!("{{\"name\":{},\"fingerprint\":{},\"mine\":{}}}", js(&r.name), js(&r.public.fingerprint()), r.mine))
+                    .collect();
+                println!("[{}]", list.join(","));
+                return Ok(0);
+            }
+            println!("Your keys ({}):", ring.mine.len());
+            for k in &ring.mine {
+                println!("  {:<24} {}   made {}", k.name, k.public.fingerprint(), k.created);
+            }
+            println!("Contacts ({}):", ring.contacts.len());
+            for c in &ring.contacts {
+                println!("  {:<24} {}   added {}", c.name, c.public.fingerprint(), c.added);
+            }
+            if ring.mine.is_empty() {
+                println!("Make a key with: zanbaq keys new \"My key\"");
+            }
+            Ok(0)
+        }
+        "new" | "create" => {
+            let name = a.pos.get(1).cloned().unwrap_or_else(|| "My key".into());
+            let k = ring.create(&name)?;
+            println!("Made the key \"{}\" ({}).", k.name, k.public.fingerprint());
+            println!("Share its public key with: zanbaq keys public \"{}\"", k.name);
+            println!("Back it up with: zanbaq keys backup \"{}\" -o key-backup.txt", k.name);
+            Ok(0)
+        }
+        "public" | "show" => {
+            let r = find(&ring, &arg(1, "key")?)?;
+            match a.one("output") {
+                Some(o) => {
+                    std::fs::write(o, format!("{}\n", r.public.to_text())).map_err(|e| e.to_string())?;
+                    println!("Saved the public key of \"{}\" ({}) to {o}.", r.name, r.public.fingerprint());
+                }
+                None => println!("{}", r.public.to_text()),
+            }
+            Ok(0)
+        }
+        "add" | "import" => {
+            let name = arg(1, "name")?;
+            let key = arg(2, "public key (or file)")?;
+            let text = if Path::new(&key).is_file() { std::fs::read_to_string(&key).map_err(|e| e.to_string())? } else { key };
+            let added = ring.add_contact(&name, &text)?;
+            println!("Added the contact \"{added}\".");
+            Ok(0)
+        }
+        "forget" | "remove" | "delete" | "rm" => {
+            let r = find(&ring, &arg(1, "key")?)?;
+            let id = r.public.id();
+            if r.mine {
+                ring.remove_mine(&id)?;
+                println!("Took your key \"{}\" off this computer. Dataprints encrypted only for it can't be opened here any more.", r.name);
+            } else {
+                ring.remove_contact(&id)?;
+                println!("Took the contact \"{}\" off this computer.", r.name);
+            }
+            Ok(0)
+        }
+        "backup" | "export" => {
+            let r = find(&ring, &arg(1, "key")?)?;
+            let k = ring.mine.iter().find(|k| k.public.id() == r.public.id()).ok_or("Only your own keys can be backed up.")?;
+            let out = a.one("output").ok_or("Say where to save it: -o FILE")?;
+            let pw = ask_password(true)?;
+            std::fs::write(out, k.backup(&pw)?).map_err(|e| e.to_string())?;
+            println!("Saved a password-protected backup of \"{}\" to {out}.", k.name);
+            Ok(0)
+        }
+        "restore" => {
+            let file = arg(1, "backup file")?;
+            let text = std::fs::read_to_string(&file).map_err(|e| format!("Couldn't read {file}: {e}"))?;
+            let pw = ask_password(false)?;
+            let name = ring.import_backup(&text, &pw)?;
+            println!("Restored the key \"{name}\".");
+            Ok(0)
+        }
+        other => Err(format!("Unknown keys command \"{other}\". See: zanbaq help keys")),
+    }
 }
 
 fn label_text(l: &LabelOptions) -> String {
@@ -843,6 +1050,7 @@ pub fn run(raw: &[String]) -> i32 {
         "styles" => styles(&a),
         "encode" | "dataprint" | "pack" => encode(&a),
         "decode" | "recover" | "unpack" => decode(&a),
+        "keys" => keys(&a),
         "config" => config(&a),
         "update" => update(&a),
         "version" | "-V" | "--version" => {

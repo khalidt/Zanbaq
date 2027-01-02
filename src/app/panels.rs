@@ -41,6 +41,9 @@ impl DnaApp {
                 if icon_button(ui, Glyph::About, "", false, Vec2::new(34.0, 32.0)).on_hover_text("About Zanbaq").clicked() {
                     self.show_about = true;
                 }
+                if icon_button(ui, Glyph::Key, "", false, Vec2::new(34.0, 32.0)).on_hover_text("Keys for encrypted Dataprints").clicked() {
+                    self.show_keys = true;
+                }
                 self.update_badge(ui);
                 self.recover_button(ui, Vec2::ZERO);
                 self.create_button(ui, Vec2::ZERO);
@@ -744,6 +747,7 @@ impl DnaApp {
         let mut go = false;
         let mut cancel = false;
         let mut look = self.settings.deep_look;
+        let mut choice = secure::SealChoice::Off;
         // The size of each look: exact for items up to 64 MB (made in the
         // background), estimated from samples for bigger ones.
         let (deep_sizes, deep_exact): (Vec<Option<Result<u64, String>>>, bool) = {
@@ -759,7 +763,7 @@ impl DnaApp {
                         if exact {
                             let tmp = probe_path("png");
                             let pic = crate::dataprint_deep::digitalprint_visual(&a, style, l);
-                            let r = crate::dataprint_deep::encode(&a.path, effort, &tmp, None, pic.as_ref()).map(|i| i.picture_bytes);
+                            let r = crate::dataprint_deep::encode(&a.path, effort, &tmp, None, pic.as_ref(), None).map(|i| i.picture_bytes);
                             let _ = std::fs::remove_file(&tmp);
                             r
                         } else {
@@ -774,6 +778,8 @@ impl DnaApp {
             .open(&mut open)
             .collapsible(false)
             .resizable(false)
+            .vscroll(true)
+            .default_height(780.0)
             .default_width(480.0)
             .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
             .show(ctx, |ui| {
@@ -823,9 +829,15 @@ impl DnaApp {
                         "Estimated from samples of the item; the exact size is known once it is saved."
                     },
                 );
+                choice = secure::seal_section(ui, &mut self.seal_ui, &self.keyring, &mut self.settings, &mut self.show_keys, None);
+                if let secure::SealChoice::Incomplete(why) = &choice {
+                    ui.add_space(4.0);
+                    ui.label(RichText::new(why).size(11.5).color(pal().bad));
+                }
                 ui.add_space(8.0);
                 ui.horizontal(|ui| {
-                    if ui.add(primary_button("Save…")).clicked() {
+                    let ready = !matches!(choice, secure::SealChoice::Incomplete(_));
+                    if ui.add_enabled(ready, primary_button("Save…")).clicked() {
                         go = true;
                     }
                     if ui.add(nav_button("Cancel")).clicked() {
@@ -840,24 +852,19 @@ impl DnaApp {
         }
         if go {
             let e = &self.entries[i];
-            let Some(path) = rfd::FileDialog::new()
-                .set_title("Save the Deep Dataprint picture")
-                .set_file_name(format!("{}.deep-dataprint.png", e.analysis.name))
-                .add_filter("PNG picture", &["png"])
-                .save_file()
-            else {
-                return;
+            let seal = match choice {
+                secure::SealChoice::Ready(spec) => Some(spec),
+                _ => None,
             };
-            let out = if path.extension().map(|x| x.eq_ignore_ascii_case("png")).unwrap_or(false) { path } else { path.with_extension("png") };
-            let task = Task::SaveBig {
-                src: e.analysis.path.clone(),
-                mode: self.settings.file_mode,
-                effort: self.settings.file_pack,
-                deep: Some(out),
-                set: None,
-                visual: Some(DeepVisual::Digitalprint(e.analysis.clone(), e.style, look)),
-            };
-            self.queue.push_back(task);
+            // An encrypted picture's file name shouldn't give the item away.
+            let default = if seal.is_some() { "encrypted.deep-dataprint.png".to_string() } else { format!("{}.deep-dataprint.png", e.analysis.name) };
+            let (src, mode, effort, analysis, style) = (e.analysis.path.clone(), self.settings.file_mode, self.settings.file_pack, e.analysis.clone(), e.style);
+            let d = rfd::AsyncFileDialog::new().set_title("Save the Deep Dataprint picture").set_file_name(default).add_filter("PNG picture", &["png"]);
+            self.ask_one(dialogs::Ask::Save, d, move |app, _, path| {
+                let out = if path.extension().map(|x| x.eq_ignore_ascii_case("png")).unwrap_or(false) { path } else { path.with_extension("png") };
+                let task = Task::SaveBig { src, mode, effort, deep: Some(out), set: None, visual: Some(DeepVisual::Digitalprint(analysis, style, look)), seal };
+                app.queue.push_back(task);
+            });
         }
     }
 
@@ -867,13 +874,16 @@ impl DnaApp {
         let mut open = self.show_save;
         let mut go = false;
         let mut cancel = false;
-        let mut split = self.settings.big_split;
+        let mut split = self.settings.big_split && !self.settings.seal_on;
         let mut svg = self.settings.file_svg;
         let mut look = self.settings.deep_look;
+        let mut choice = secure::SealChoice::Off;
         egui::Window::new("Save Dataprint")
             .open(&mut open)
             .collapsible(false)
             .resizable(false)
+            .vscroll(true)
+            .default_height(780.0)
             .default_width(500.0)
             .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
             .show(ctx, |ui| {
@@ -924,7 +934,10 @@ impl DnaApp {
                 ui.add_space(4.0);
                 let per = crate::dataprint::part_cap(f.mode) as u64;
                 let n = big.estimate.div_ceil(per).max(1);
-                ui.radio_value(&mut split, true, RichText::new(format!("A set of pictures in the {} look", f.mode.label())).color(pal().text));
+                ui.add_enabled_ui(!self.settings.seal_on, |ui| {
+                    ui.radio_value(&mut split, true, RichText::new(format!("A set of pictures in the {} look", f.mode.label())).color(pal().text))
+                        .on_disabled_hover_text("A set of pictures can't be encrypted; encrypted big items are saved as one Deep Dataprint picture.");
+                });
                 ui.label(
                     RichText::new(format!(
                         "    About {n} picture{} of up to {} each, numbered part001, part002… In all about {}.",
@@ -952,9 +965,18 @@ impl DnaApp {
                     true,
                     "Estimated from samples of the item; the exact size is known once it is saved.",
                 );
+                choice = secure::seal_section(ui, &mut self.seal_ui, &self.keyring, &mut self.settings, &mut self.show_keys, None);
+                if self.settings.seal_on {
+                    split = false;
+                }
+                if let secure::SealChoice::Incomplete(why) = &choice {
+                    ui.add_space(4.0);
+                    ui.label(RichText::new(why).size(11.5).color(pal().bad));
+                }
                 ui.add_space(8.0);
                 ui.horizontal(|ui| {
-                    if ui.add(primary_button("Save…")).clicked() {
+                    let ready = !matches!(choice, secure::SealChoice::Incomplete(_));
+                    if ui.add_enabled(ready, primary_button("Save…")).clicked() {
                         go = true;
                     }
                     if ui.add(nav_button("Cancel")).clicked() {
@@ -975,26 +997,34 @@ impl DnaApp {
             let (mode, effort) = (f.mode, f.enc.effort);
             let name = self.entries[i].analysis.name.clone();
             let ext = if split && svg { "svg" } else { "png" };
-            let Some(path) = rfd::FileDialog::new()
-                .set_title(if split { "Save the Dataprint pictures (numbered part001, part002…)" } else { "Save the Deep Dataprint picture" })
-                .set_file_name(format!("{name}.dataprint.{ext}"))
-                .add_filter(if ext == "svg" { "SVG picture" } else { "PNG picture" }, &[ext])
-                .save_file()
-            else {
-                return;
+            let seal = match choice {
+                secure::SealChoice::Ready(spec) if !split => Some(spec),
+                _ => None,
             };
-            let has_ext = path.extension().map(|x| x.eq_ignore_ascii_case(ext)).unwrap_or(false);
-            let task = if split {
-                let base = if has_ext { path.with_extension("") } else { path };
-                Task::SaveBig { src: big.path, mode, effort, deep: None, set: Some(crate::dataparts::PartOut { base, svg }), visual: None }
-            } else {
-                let out = if has_ext { path } else { path.with_extension("png") };
-                // Deep Dataprint shows what is on screen: this Dataprint look.
+            let default = if seal.is_some() { format!("encrypted.dataprint.{ext}") } else { format!("{name}.dataprint.{ext}") };
+            // Deep Dataprint shows what is on screen: this Dataprint look.
+            let art = (!split).then(|| {
                 let (w, _, rgba) = crate::dataprint::preview(&f.enc, 2048);
-                let art = crate::render::Art { size: w, rgba };
-                Task::SaveBig { src: big.path, mode, effort, deep: Some(out), set: None, visual: Some(DeepVisual::Image(art, look)) }
-            };
-            self.queue.push_back(task);
+                crate::render::Art { size: w, rgba }
+            });
+            let d = rfd::AsyncFileDialog::new()
+                .set_title(if split { "Save the Dataprint pictures (numbered part001, part002…)" } else { "Save the Deep Dataprint picture" })
+                .set_file_name(default)
+                .add_filter(if ext == "svg" { "SVG picture" } else { "PNG picture" }, &[ext]);
+            self.ask_one(dialogs::Ask::Save, d, move |app, _, path| {
+                let has_ext = path.extension().map(|x| x.eq_ignore_ascii_case(ext)).unwrap_or(false);
+                let task = match art {
+                    None => {
+                        let base = if has_ext { path.with_extension("") } else { path };
+                        Task::SaveBig { src: big.path, mode, effort, deep: None, set: Some(crate::dataparts::PartOut { base, svg }), visual: None, seal: None }
+                    }
+                    Some(art) => {
+                        let out = if has_ext { path } else { path.with_extension("png") };
+                        Task::SaveBig { src: big.path, mode, effort, deep: Some(out), set: None, visual: Some(DeepVisual::Image(art, look)), seal }
+                    }
+                };
+                app.queue.push_back(task);
+            });
         }
     }
 
@@ -1006,6 +1036,7 @@ impl DnaApp {
         let mut cancel = false;
         let mut scale = self.settings.file_scale;
         let mut svg = self.settings.file_svg;
+        let mut choice = secure::SealChoice::Off;
         // The exact size of the picture at every scale, for the file type chosen.
         let mut sizes: Vec<Option<Result<u64, String>>> = Vec::new();
         if let Some(enc) = self.entries[i].dataprint.as_ref().map(|f| f.enc.clone()) {
@@ -1032,6 +1063,8 @@ impl DnaApp {
             .open(&mut open)
             .collapsible(false)
             .resizable(false)
+            .vscroll(true)
+            .default_height(780.0)
             .default_width(460.0)
             .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
             .show(ctx, |ui| {
@@ -1155,9 +1188,16 @@ impl DnaApp {
                     false,
                     &format!("{} picture at {scale}×. The {what} is recovered exactly from it.", if svg { "SVG" } else { "PNG" }),
                 );
+                let blocked = enc.parts.is_some().then_some("A set of pictures can't be encrypted. Pick a pixel look (such as DNA bases) so it fits in one picture, or a Digitalprint style to save it as one Deep Dataprint.");
+                choice = secure::seal_section(ui, &mut self.seal_ui, &self.keyring, &mut self.settings, &mut self.show_keys, blocked);
+                if let secure::SealChoice::Incomplete(why) = &choice {
+                    ui.add_space(4.0);
+                    ui.label(RichText::new(why).size(11.5).color(pal().bad));
+                }
                 ui.add_space(8.0);
                 ui.horizontal(|ui| {
-                    if ui.add(primary_button("Save…")).clicked() {
+                    let ready = !matches!(choice, secure::SealChoice::Incomplete(_));
+                    if ui.add_enabled(ready, primary_button("Save…")).clicked() {
                         go = true;
                     }
                     if ui.add(nav_button("Cancel")).clicked() {
@@ -1176,44 +1216,50 @@ impl DnaApp {
             if let Some(f) = &e.dataprint {
                 if f.enc.parts.is_some() {
                     let ext = if svg { "svg" } else { "png" };
-                    if let Some(path) = rfd::FileDialog::new()
+                    let k = if svg { scale.min(f.enc.max_scale()) } else { 1 };
+                    let d = rfd::AsyncFileDialog::new()
                         .set_title("Save the Dataprint pictures (numbered part001, part002…)")
                         .set_file_name(format!("{}.dataprint.{ext}", e.analysis.name))
-                        .add_filter(if svg { "SVG picture" } else { "PNG picture" }, &[ext])
-                        .save_file()
-                    {
+                        .add_filter(if svg { "SVG picture" } else { "PNG picture" }, &[ext]);
+                    self.ask_one(dialogs::Ask::Save, d, move |app, _, path| {
                         let base = if path.extension().map(|x| x.eq_ignore_ascii_case(ext)).unwrap_or(false) { path.with_extension("") } else { path };
-                        let k = if svg { scale.min(f.enc.max_scale()) } else { 1 };
-                        self.queue.push_back(Task::SaveSet { idx: i, out: crate::dataparts::PartOut { base, svg }, scale: k });
-                    }
+                        app.queue.push_back(Task::SaveSet { idx: i, out: crate::dataparts::PartOut { base, svg }, scale: k });
+                    });
                     return;
                 }
                 let scale = scale.min(f.enc.max_scale());
                 let ext = if svg { "svg" } else { "png" };
-                let default = if scale > 1 {
-                    format!("{}.dataprint@{scale}x.{ext}", e.analysis.name)
-                } else {
-                    format!("{}.dataprint.{ext}", e.analysis.name)
+                // Encrypt now (the picture on screen stays as it is).
+                let sealed = match &choice {
+                    secure::SealChoice::Ready(spec) => match f.enc.sealed(spec) {
+                        Ok(s) => Some(s),
+                        Err(err) => {
+                            self.say(format!("Couldn't encrypt: {err}"), pal().bad);
+                            return;
+                        }
+                    },
+                    _ => None,
                 };
+                let shown = if sealed.is_some() { "encrypted".to_string() } else { e.analysis.name.clone() };
+                let default = if scale > 1 { format!("{shown}.dataprint@{scale}x.{ext}") } else { format!("{shown}.dataprint.{ext}") };
                 let want = if svg { export::Format::Svg } else { export::Format::Png };
-                if let Some(mut path) = rfd::FileDialog::new()
-                    .set_title("Save Dataprint picture")
-                    .set_file_name(&default)
-                    .add_filter(if svg { "SVG picture" } else { "PNG picture" }, &[ext])
-                    .save_file()
-                {
+                let plain = f.enc.clone();
+                let d = rfd::AsyncFileDialog::new().set_title("Save Dataprint picture").set_file_name(&default).add_filter(if svg { "SVG picture" } else { "PNG picture" }, &[ext]);
+                self.ask_one(dialogs::Ask::Save, d, move |app, _, mut path| {
                     if export::Format::from_path(&path) != Some(want) {
                         let mut name = path.file_name().map(|n| n.to_os_string()).unwrap_or_default();
                         name.push(format!(".{ext}"));
                         path.set_file_name(name);
                     }
-                    let bytes = if svg { Ok(f.enc.svg_at(scale).into_bytes()) } else { f.enc.png_at(scale) };
+                    let enc = sealed.as_ref().unwrap_or(&plain);
+                    let bytes = if svg { Ok(enc.svg_at(scale).into_bytes()) } else { enc.png_at(scale) };
+                    let lock = enc.encrypted.map(|c| format!(", encrypted with {}", c.label())).unwrap_or_default();
                     let msg = match bytes.and_then(|b| std::fs::write(&path, b).map_err(|e| e.to_string())) {
-                        Ok(()) => (format!("Saved {}. It holds the whole file.", path.display()), pal().good),
+                        Ok(()) => (format!("Saved {}. It holds the whole file{lock}.", path.display()), pal().good),
                         Err(err) => (format!("Couldn't save: {err}"), pal().bad),
                     };
-                    self.say(msg.0, msg.1);
-                }
+                    app.say(msg.0, msg.1);
+                });
             }
         }
     }

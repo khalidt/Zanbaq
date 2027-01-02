@@ -50,11 +50,17 @@ pub struct Settings {
     pub update_check: bool,
     /// When updates were last looked for (seconds since 1970).
     pub update_last: i64,
+    /// Encrypt saved Dataprints (the password is never saved).
+    pub seal_on: bool,
+    /// Cipher for encrypted Dataprints.
+    pub seal_cipher: crate::seal::Cipher,
+    /// Keys (hex ids) chosen last time to encrypt for.
+    pub seal_keys: Vec<String>,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { default_algo: Algo::Sha256, label: LabelOptions::default(), format: Format::Png, size: 1024, light: false, backdrop: Backdrop::Original, tone: Tone::Color, file_mode: crate::dataprint::Mode::Bases, file_scale: 1, file_pack: crate::filepack::Effort::Fast, file_svg: false, big_split: false, deep_look: crate::dataprint_deep::DeepLook::Sharp, style: Style::Classic, compact: true, update_check: true, update_last: 0 }
+        Self { default_algo: Algo::Sha256, label: LabelOptions::default(), format: Format::Png, size: 1024, light: false, backdrop: Backdrop::Original, tone: Tone::Color, file_mode: crate::dataprint::Mode::Bases, file_scale: 1, file_pack: crate::filepack::Effort::Fast, file_svg: false, big_split: false, deep_look: crate::dataprint_deep::DeepLook::Sharp, style: Style::Classic, compact: true, update_check: true, update_last: 0, seal_on: false, seal_cipher: crate::seal::Cipher::XChaCha20Poly1305, seal_keys: Vec::new() }
     }
 }
 
@@ -113,6 +119,9 @@ impl Settings {
                 "save_compact" => s.compact = on,
                 "update_check" => s.update_check = on,
                 "update_last" => s.update_last = v.trim().parse().unwrap_or(0),
+                "encrypt" => s.seal_on = on,
+                "encryption_cipher" => s.seal_cipher = crate::seal::Cipher::from_name(v).unwrap_or_default(),
+                "encryption_keys" => s.seal_keys = v.split(',').map(|k| k.trim().to_string()).filter(|k| !k.is_empty()).collect(),
                 "save_format" => {
                     if let Some(f) = Format::from_name(v) {
                         s.format = f;
@@ -144,7 +153,7 @@ impl Settings {
             let _ = std::fs::create_dir_all(dir);
         }
         let text = format!(
-            "default_hash={}\nlabel_name={}\nlabel_hash={}\nlabel_time={}\nlabel_app={}\nsave_format={}\nsave_size={}\ntheme={}\nbackground={}\ntone={}\ndataprint={}\ndataprint_scale={}\ndataprint_packing={}\ndataprint_format={}\ndataprint_big={}\ndataprint_deep={}\nstyle={}\nsave_compact={}\nupdate_check={}\nupdate_last={}\n",
+            "default_hash={}\nlabel_name={}\nlabel_hash={}\nlabel_time={}\nlabel_app={}\nsave_format={}\nsave_size={}\ntheme={}\nbackground={}\ntone={}\ndataprint={}\ndataprint_scale={}\ndataprint_packing={}\ndataprint_format={}\ndataprint_big={}\ndataprint_deep={}\nstyle={}\nsave_compact={}\nupdate_check={}\nupdate_last={}\nencrypt={}\nencryption_cipher={}\nencryption_keys={}\n",
             self.default_algo.label(),
             self.label.name,
             self.label.hash,
@@ -164,7 +173,10 @@ impl Settings {
             self.style.id(),
             self.compact,
             self.update_check,
-            self.update_last
+            self.update_last,
+            self.seal_on,
+            self.seal_cipher.id(),
+            self.seal_keys.join(",")
         );
         let _ = std::fs::write(p, text);
     }

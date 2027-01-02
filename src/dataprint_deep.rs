@@ -405,7 +405,8 @@ impl Drop for TempFile {
 }
 
 /// Pack a file, folder or app of any size into one Deep Dataprint picture at `out`.
-pub fn encode(path: &Path, effort: Effort, out: &Path, progress: Option<&Progress>, visual: Option<&Visual>) -> Result<DeepInfo, String> {
+/// With `seal`, the data (header and packed item) is encrypted, streaming.
+pub fn encode(path: &Path, effort: Effort, out: &Path, progress: Option<&Progress>, visual: Option<&Visual>, seal: Option<&crate::seal::Spec>) -> Result<DeepInfo, String> {
     let meta = std::fs::metadata(path).map_err(|e| format!("Can't open it: {e}"))?;
     let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "file".into());
     let plan = if meta.is_dir() { Some(crate::folderpack::Plan::new(path)?) } else { None };
@@ -466,7 +467,12 @@ pub fn encode(path: &Path, effort: Effort, out: &Path, progress: Option<&Progres
     header.extend_from_slice(&crc.to_le_bytes());
     header.extend_from_slice(&(name_b.len() as u16).to_le_bytes());
     header.extend_from_slice(name_b);
-    let data_len = header.len() as u64 + packed;
+    let plain_len = header.len() as u64 + packed;
+    let sealing = match seal {
+        Some(spec) => Some(crate::seal::Header::new(spec, plain_len)?),
+        None => None,
+    };
+    let data_len = sealing.as_ref().map(|(h, _)| h.sealed_len()).unwrap_or(plain_len);
     // With a picture, the top `vb` bits of every 16-bit sample show it and the
     // other 16 − vb bits hold data.
     let vb = visual.map(|v| v.bits).unwrap_or(0).min(8);
@@ -487,18 +493,32 @@ pub fn encode(path: &Path, effort: Effort, out: &Path, progress: Option<&Progres
     chunk(&mut w, b"IHDR", &ihdr).map_err(fail)?;
     let hex: String = sha.iter().map(|b| format!("{b:02x}")).collect();
     let kind = if plan.is_some() { "folder" } else { "file" };
-    for (k, v) in [
-        (crate::dataprint::KEY_DATAPRINT, DEEP_VERSION.to_string()),
-        (crate::dataprint::KEY_MODE, "deep".to_string()),
-        (crate::dataprint::KEY_KIND, kind.to_string()),
-        (crate::export::KEY_ALGO, "SHA-256".to_string()),
-        (crate::export::KEY_HASH, hex.clone()),
-        (crate::export::KEY_SHA256, hex),
-        (crate::export::KEY_CREATED, chrono::Local::now().to_rfc3339()),
-        (crate::export::KEY_VERSION, env!("CARGO_PKG_VERSION").to_string()),
-        ("Software", format!("Zanbaq v{} · Deep Dataprint", env!("CARGO_PKG_VERSION"))),
-        (KEY_BITS, vb.to_string()),
-    ] {
+    // An encrypted picture says nothing about the item on the outside.
+    let text: Vec<(&str, String)> = match (&sealing, seal) {
+        (Some(_), Some(spec)) => vec![
+            (crate::dataprint::KEY_DATAPRINT, DEEP_VERSION.to_string()),
+            (crate::dataprint::KEY_MODE, "deep".to_string()),
+            (crate::dataprint::KEY_KIND, "encrypted".to_string()),
+            (crate::dataprint::KEY_ENCRYPTED, spec.cipher.id().to_string()),
+            (crate::export::KEY_CREATED, chrono::Local::now().to_rfc3339()),
+            (crate::export::KEY_VERSION, env!("CARGO_PKG_VERSION").to_string()),
+            ("Software", format!("Zanbaq v{} · Deep Dataprint", env!("CARGO_PKG_VERSION"))),
+            (KEY_BITS, vb.to_string()),
+        ],
+        _ => vec![
+            (crate::dataprint::KEY_DATAPRINT, DEEP_VERSION.to_string()),
+            (crate::dataprint::KEY_MODE, "deep".to_string()),
+            (crate::dataprint::KEY_KIND, kind.to_string()),
+            (crate::export::KEY_ALGO, "SHA-256".to_string()),
+            (crate::export::KEY_HASH, hex.clone()),
+            (crate::export::KEY_SHA256, hex),
+            (crate::export::KEY_CREATED, chrono::Local::now().to_rfc3339()),
+            (crate::export::KEY_VERSION, env!("CARGO_PKG_VERSION").to_string()),
+            ("Software", format!("Zanbaq v{} · Deep Dataprint", env!("CARGO_PKG_VERSION"))),
+            (KEY_BITS, vb.to_string()),
+        ],
+    };
+    for (k, v) in text {
         let mut body = k.as_bytes().to_vec();
         body.push(0);
         body.extend(v.bytes());
@@ -506,7 +526,7 @@ pub fn encode(path: &Path, effort: Effort, out: &Path, progress: Option<&Progres
     }
     let mut itxt = crate::export::KEY_NAME.as_bytes().to_vec();
     itxt.extend_from_slice(&[0, 0, 0, 0, 0]);
-    itxt.extend_from_slice(name.as_bytes());
+    itxt.extend_from_slice(if sealing.is_some() { crate::dataprint::SEALED_NAME.as_bytes() } else { name.as_bytes() });
     chunk(&mut w, b"iTXt", &itxt).map_err(fail)?;
 
     let mut idat = Idat { out: w, buf: Vec::with_capacity(1 << 20), written: 0 };
@@ -519,7 +539,11 @@ pub fn encode(path: &Path, effort: Effort, out: &Path, progress: Option<&Progres
     };
     let painter = visual.map(|v| Painter::new(v, side));
     let mut stored = Stored { idat: &mut idat, block: Vec::with_capacity(65535), adler: (1, 0) };
-    let mut source = std::io::Read::chain(&header[..], BufReader::with_capacity(1 << 20, File::open(&packed_tmp.0).map_err(fail)?));
+    let plain = std::io::Read::chain(&header[..], BufReader::with_capacity(1 << 20, File::open(&packed_tmp.0).map_err(fail)?));
+    let mut source: Box<dyn Read + '_> = match &sealing {
+        Some((h, key)) => Box::new(crate::seal::Sealer::new(plain, h, key)),
+        None => Box::new(plain),
+    };
     let mut bits = BitSource { acc: 0, n: 0, buf: vec![0u8; 1 << 16], pos: 0, len: 0, eof: false };
     let mut line = vec![0u8; row];
     for y in 0..data_rows {
@@ -652,6 +676,17 @@ pub struct DeepFile {
     pub picture_bits: u32,
     crc: u32,
     method: Method,
+    /// Set when the picture is encrypted: its envelope and the unlocked key.
+    seal: Option<(crate::seal::Header, crate::seal::FileKey)>,
+    pub encrypted: Option<crate::seal::Cipher>,
+}
+
+/// Is this Deep Dataprint encrypted? (Read from its outside.)
+#[cfg_attr(not(test), allow(dead_code))]
+pub fn is_encrypted(path: &Path) -> bool {
+    open_rows(path)
+        .map(|rows| rows.reader.info().uncompressed_latin1_text.iter().any(|t| t.keyword == crate::dataprint::KEY_KIND && t.text == "encrypted"))
+        .unwrap_or(false)
 }
 
 /// Turns the raw 16-bit samples back into data: the low 16 − vb bits of each.
@@ -783,7 +818,12 @@ impl<R: Read> Read for CrcRead<R> {
 }
 
 impl DeepFile {
+    #[cfg_attr(not(test), allow(dead_code))]
     pub fn open(path: &Path) -> Result<DeepFile, String> {
+        DeepFile::open_with(path, &crate::seal::Unlock::default())
+    }
+
+    pub fn open_with(path: &Path, unlock: &crate::seal::Unlock) -> Result<DeepFile, String> {
         let rows = open_rows(path)?;
         let side = rows.reader.info().width as usize;
         let stated = rows.reader.info().uncompressed_latin1_text.iter().find(|t| t.keyword == KEY_BITS).and_then(|t| t.text.trim().parse::<u32>().ok());
@@ -796,19 +836,45 @@ impl DeepFile {
         let mut last = String::new();
         for vb in tries {
             let mut unpack = Unpack::new(open_rows(path)?, vb);
-            match read_header(&mut unpack) {
+            let mut magic = [0u8; 4];
+            if unpack.read_exact(&mut magic).is_err() {
+                continue;
+            }
+            let mut r = std::io::Read::chain(&magic[..], unpack);
+            if crate::seal::is_sealed(&magic) {
+                let h = match crate::seal::Header::read(&mut r) {
+                    Ok(h) => h,
+                    Err(e) => {
+                        last = e;
+                        continue;
+                    }
+                };
+                // The right layout: from here, a missing key or password is the answer.
+                let key = h.unlock(unlock)?;
+                let mut op = crate::seal::Opener::new(r, &h, &key);
+                match read_header(&mut op) {
+                    Ok(hd) => {
+                        let c = h.cipher;
+                        found = Some((vb, hd, Some((h, key)), Some(c)));
+                        break;
+                    }
+                    Err(e) => last = e,
+                }
+                continue;
+            }
+            match read_header(&mut r) {
                 Ok(h) => {
-                    found = Some((vb, h));
+                    found = Some((vb, h, None, None));
                     break;
                 }
                 Err(e) => last = e,
             }
         }
-        let (picture_bits, (name, folder, original, packed, sha256, crc, method)) = found.ok_or(last)?;
+        let (picture_bits, (name, folder, original, packed, sha256, crc, method), seal, encrypted) = found.ok_or(last)?;
         if method != Method::Packed(Codec::Zstd, 0) {
             return Err("This picture was made by a newer Zanbaq.".into());
         }
-        Ok(DeepFile { path: path.to_path_buf(), name, folder, original, packed, sha256, side, picture_bits, crc, method })
+        Ok(DeepFile { path: path.to_path_buf(), name, folder, original, packed, sha256, side, picture_bits, crc, method, seal, encrypted })
     }
 
     /// Rebuild the file or folder at `dest`, streaming, and check it. On
@@ -819,7 +885,15 @@ impl DeepFile {
             p.done.store(0, Ordering::Relaxed);
         }
         let _ = self.method;
-        let mut rows = Unpack::new(open_rows(&self.path)?, self.picture_bits);
+        let unpack = Unpack::new(open_rows(&self.path)?, self.picture_bits);
+        let mut rows: Box<dyn Read> = match &self.seal {
+            Some((h, key)) => {
+                let mut r = unpack;
+                crate::seal::Header::read(&mut r)?;
+                Box::new(crate::seal::Opener::new(r, h, key))
+            }
+            None => Box::new(unpack),
+        };
         read_header(&mut rows)?;
         let crc_read = CrcRead { inner: (&mut rows).take(self.packed), crc: crc32fast::Hasher::new() };
         let mut dec = zstd::stream::Decoder::new(crc_read).map_err(|e| e.to_string())?;
@@ -889,7 +963,7 @@ mod tests {
         let src = base.join("mixed.bin");
         std::fs::write(&src, &data).unwrap();
         let pic = base.join("mixed.dna.png");
-        let info = encode(&src, Effort::Fast, &pic, None, None).unwrap();
+        let info = encode(&src, Effort::Fast, &pic, None, None, None).unwrap();
         assert_eq!(info.side % 64, 0);
         assert!(is_deep(&pic));
         let deep = DeepFile::open(&pic).unwrap();
@@ -906,6 +980,30 @@ mod tests {
         let r = DeepFile::open(&bad).and_then(|d| d.restore(&base.join("bad.bin"), false, None));
         assert!(r.is_err());
         assert!(!base.join("bad.bin").exists());
+        std::fs::remove_dir_all(&base).ok();
+    }
+
+    #[test]
+    fn encrypted_deep_round_trip() {
+        let base = std::env::temp_dir().join(format!("zanbaq-deep-sealed-{}", std::process::id()));
+        std::fs::create_dir_all(&base).unwrap();
+        let data: Vec<u8> = (0..300_000u32).flat_map(|i| format!("{i},").into_bytes()).collect();
+        let src = base.join("table.csv");
+        std::fs::write(&src, &data).unwrap();
+        let friend = crate::keys::SecretKey::generate("Friend");
+        let spec = crate::seal::Spec { cipher: crate::seal::Cipher::Aes256Gcm, password: None, recipients: vec![friend.public.clone()] };
+        for vb in [0u32, 4] {
+            let pic = base.join(format!("t{vb}.png"));
+            let visual = (vb > 0).then(|| Visual { bits: vb, art: crate::render::Art { size: 64, rgba: vec![200u8; 64 * 64 * 4] } });
+            encode(&src, Effort::Fast, &pic, None, visual.as_ref(), Some(&spec)).unwrap();
+            assert!(is_encrypted(&pic));
+            assert!(DeepFile::open(&pic).is_err());
+            let deep = DeepFile::open_with(&pic, &crate::seal::Unlock { password: None, keys: std::slice::from_ref(&friend) }).unwrap();
+            assert_eq!(deep.name, "table.csv");
+            let back = base.join(format!("back{vb}.csv"));
+            deep.restore(&back, false, None).unwrap();
+            assert_eq!(std::fs::read(&back).unwrap(), data);
+        }
         std::fs::remove_dir_all(&base).ok();
     }
 }

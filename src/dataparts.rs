@@ -299,6 +299,7 @@ pub fn encode_stream(path: &Path, mode: Mode, effort: Effort, progress: Option<&
         packed: Vec::new(),
         name,
         text,
+        encrypted: None,
     })
 }
 

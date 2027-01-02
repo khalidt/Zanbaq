@@ -1606,11 +1606,11 @@ pub fn extract(mode: Mode, s: usize, img: &[u8]) -> Vec<u8> {
         out
     };
     let out = read(Ctx::new(mode, s).path());
-    if mode == Mode::WaveMesh && !out.starts_with(crate::dataprint::MAGIC) {
+    if mode == Mode::WaveMesh && !out.starts_with(crate::dataprint::MAGIC) && !crate::seal::is_sealed(&out) {
         // A Wave mesh picture from v1.26.0 (dashed outer lines).
         return read(Ctx::new_with(mode, s, 1).path());
     }
-    if mode == Mode::Scope && !out.starts_with(crate::dataprint::MAGIC) {
+    if mode == Mode::Scope && !out.starts_with(crate::dataprint::MAGIC) && !crate::seal::is_sealed(&out) {
         // An oscilloscope picture from v1.24.0-v1.24.4, or from before v1.24.
         let strip = read(Ctx::new_with(mode, s, 1).path());
         if strip.starts_with(crate::dataprint::MAGIC) {

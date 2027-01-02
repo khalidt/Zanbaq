@@ -32,6 +32,7 @@
 - [Download](#download)
 - [Quick start](#quick-start)
 - [Digitalprint or Dataprint](#digitalprint-or-dataprint)
+- [Encryption](#encryption)
 - [Updates](#updates)
 - [Privacy](#privacy)
 - [Command line](#command-line)
@@ -55,6 +56,7 @@ Zanbaq runs on macOS, Windows and Linux, and everything happens on your computer
 | **15 hash types** | SHA-256 (default), MD5, SHA-1, SHA-2, SHA-3, BLAKE2s, BLAKE2b and BLAKE3. Results match standard tools such as `shasum`. |
 | **Dataprint** | Pack a whole file, folder or app into a picture in one of 46 looks and recover it byte for byte. Folders and apps keep every file, folder, link and permission. |
 | **Deep Dataprint** | One picture that shows the Digitalprint and holds an item of any size. Large items can also be saved as a set of pictures. |
+| **Encryption** | Optionally lock a Dataprint with a password or with keys: seven ciphers (XChaCha20-Poly1305, AES-256-GCM, ChaCha20-Poly1305, AES-256-GCM-SIV, AES-256-OCB3, Deoxys-II-256 and Ascon-AEAD128), Argon2id for passwords, and hybrid post-quantum keys (X25519 + ML-KEM-768). A built-in key manager keeps your keys and your contacts' public keys. |
 | **Check and compare** | Check a saved Digitalprint against a file, or compare two items side by side. |
 | **Flexible saving** | PNG from 256 to 8192 pixels or any custom size, SVG, five backgrounds, colour, grayscale or black and white, and an optional caption. |
 | **Small files** | Dataprint compresses the content first (Zstandard, xz or Brotli). **Smaller file** makes Digitalprint PNGs several times smaller. |
@@ -128,6 +130,33 @@ Zanbaq uses three terms:
 
 Keep Dataprint pictures as PNG or SVG files. Resizing, editing, taking a screenshot or converting to JPEG destroys the data inside.
 
+## Encryption
+
+A Dataprint can be encrypted, so that only you, or the people you choose, can get the item back. Turn on **Encrypt the data** in the save window and choose how it unlocks:
+
+- **A password.** It is stretched with Argon2id (64 MiB of memory, 3 passes), which makes guessing slow. Use at least 8 characters; a few unrelated words work well.
+- **Keys.** Each key is a hybrid post-quantum pair: X25519 together with ML-KEM-768 (NIST FIPS 203). The data stays safe unless both are broken. Choose one of your own keys, or a contact's public key to encrypt for them. You can use a password and keys together.
+
+The data is encrypted with the cipher you choose, in blocks that are each checked, so any change, cut or swap in the picture is detected and refused. Nothing about the item is written on the outside: not its name, not its hash, not its size.
+
+| Cipher | What it is |
+|---|---|
+| XChaCha20-Poly1305 (default) | Modern and fast on every computer, with long random nonces |
+| AES-256-GCM | The widely used standard, very fast with AES instructions |
+| ChaCha20-Poly1305 | The IETF standard (RFC 8439) used by TLS 1.3 and WireGuard |
+| AES-256-GCM-SIV | Stays safe even if a nonce were ever repeated (RFC 8452) |
+| AES-256-OCB3 | A very fast single-pass AES mode (RFC 7253) |
+| Deoxys-II-256 | First choice of the CAESAR competition for defence in depth |
+| Ascon-AEAD128 | NIST's lightweight standard (SP 800-232), with a 128-bit key |
+
+Encrypted Dataprints work in every look, as SVG, and as Deep Dataprints of any size; a set of pictures can't be encrypted.
+
+**Keys** (the key button in the top bar) makes key pairs, copies or saves your public key to share, adds your contacts' public keys, and saves password-protected backups of your keys. Compare a key's fingerprint, such as `AA1F 1138 2F26 F132`, with its owner to be sure it's theirs.
+
+To open an encrypted Dataprint, use **Recover from Fileprint**. A matching key on this computer unlocks it at once; otherwise Zanbaq asks for the password.
+
+Without the password or one of the keys, nobody can get the item back, not even you. Back up your keys.
+
 ## Updates
 
 Zanbaq checks GitHub for a new version when it starts, at most once a day. When one is available, an **Update** button appears in the top bar. It shows what is new and installs the update after verifying the download against the release checksums. Turn automatic checks off, or check now, under **About > Updates**.
@@ -164,7 +193,12 @@ zanbaq encode PATH [options]              Dataprint: pack a file, folder or app 
     --scale 1|2|4|8                     enlarge the picture; it still recovers
     --pack fast|smallest                compression effort
     --big one|split                     over 64 MB: one Deep Dataprint picture or a set
-zanbaq decode PICTURE [-o OUT] [--force]  recover the exact file, folder or app
+    --encrypt | --password              encrypt, unlocking with a password
+    --to KEY                            encrypt for a key (yours or a contact's); repeat for several
+    --cipher NAME                       xchacha20-poly1305 (default), aes-256-gcm, chacha20-poly1305,
+                                        aes-256-gcm-siv, aes-256-ocb3, deoxys-ii-256, ascon-aead128
+zanbaq decode PICTURE [-o OUT] [--force]  recover the exact file, folder or app (unlocks encrypted ones)
+zanbaq keys [list|new|public|add|forget|backup|restore]   keys for encrypted Dataprints
 
 zanbaq hash PATH... [-H md5,sha-256 | --all]    print hashes
 zanbaq info PATH... [-H HASH] [--all]           type, size, entropy, hash and DNA sequence
@@ -187,6 +221,8 @@ zanbaq check report.pdf.dna.svg report.pdf && echo unchanged
 zanbaq hash --all installer.dmg --json
 zanbaq encode contract.pdf --mode ocean --scale 4
 zanbaq decode contract.pdf.dataprint.png -o restored.pdf
+zanbaq keys new "Khalid"
+zanbaq encode contract.pdf --to Khalid --password -o contract.dataprint.png
 ```
 
 ## Settings and data
@@ -197,7 +233,7 @@ zanbaq decode contract.pdf.dataprint.png -o restored.pdf
 | Windows | `%APPDATA%\Zanbaq` |
 | Linux | `~/.config/zanbaq` |
 
-The folder holds the settings, the recent list and its thumbnails. Set the `ZANBAQ_HOME` environment variable to use another folder, for example for a portable copy.
+The folder holds the settings, the recent list and its thumbnails, and a `keys` folder with your keys and contacts (key files can be read only by you on macOS and Linux). Set the `ZANBAQ_HOME` environment variable to use another folder, for example for a portable copy.
 
 ## Building from source
 

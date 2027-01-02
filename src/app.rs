@@ -12,7 +12,9 @@
 
 //! The Zanbaq window: state, background work and the main view.
 
+mod dialogs;
 mod panels;
+mod secure;
 mod tabs;
 mod updates;
 mod welcome;
@@ -99,6 +101,8 @@ enum Task {
         set: Option<crate::dataparts::PartOut>,
         /// For Deep Dataprint: the Digitalprint to show, its style, and how it looks.
         visual: Option<DeepVisual>,
+        /// Encrypt the Deep Dataprint.
+        seal: Option<crate::seal::Spec>,
     },
     /// Rebuild a file or folder from a set of Dataprint pictures.
     Restore { set: Arc<dataprint::Streamed>, dest: PathBuf, replace: bool },
@@ -203,6 +207,15 @@ pub struct DnaApp {
     recent: Vec<crate::recent::Recent>,
     recent_tex: HashMap<String, Option<TextureHandle>>,
     backdrop: Option<TextureHandle>,
+    /// Your keys and contacts, for encrypted Dataprints.
+    keyring: crate::keys::Keyring,
+    show_keys: bool,
+    keys_ui: secure::KeysUi,
+    seal_ui: secure::SealUi,
+    /// An encrypted Dataprint waiting for its password.
+    unlock: Option<secure::UnlockUi>,
+    /// An open or save window being shown (it doesn't block the app).
+    dialog: Option<dialogs::Pending>,
 }
 
 /// Upload a Digitalprint and its thumbnail to the screen.
@@ -380,6 +393,12 @@ impl DnaApp {
             recent: crate::recent::load(),
             recent_tex: HashMap::new(),
             backdrop: None,
+            keyring: crate::keys::Keyring::load(),
+            show_keys: std::env::var_os("ZANBAQ_SHOW_KEYS").is_some(),
+            keys_ui: secure::KeysUi::default(),
+            seal_ui: secure::SealUi::default(),
+            unlock: None,
+            dialog: None,
         };
         app.startup_update(&cc.egui_ctx);
         app
@@ -409,16 +428,21 @@ impl DnaApp {
     /// Get a file back from a Dataprint picture and save it.
     /// Open a saved Zanbaq image: a Dataprint image gives back the original
     /// file, folder or app; a Digitalprint is checked against a file by its hash.
-    fn recover_any(&mut self, ctx: &egui::Context) {
-        let Some(pic) = rfd::FileDialog::new()
-            .set_title("Choose a Zanbaq image to recover from")
-            .add_filter("Zanbaq image (PNG or SVG)", &["png", "svg"])
-            .pick_file()
-        else {
-            return;
-        };
-        match dataprint::open(&pic) {
+    fn recover_any(&mut self, _ctx: &egui::Context) {
+        let d = rfd::AsyncFileDialog::new().set_title("Choose a Zanbaq image to recover from").add_filter("Zanbaq image (PNG or SVG)", &["png", "svg"]);
+        self.ask_one(dialogs::Ask::File, d, |app, ctx, pic| app.recover_picked(ctx, pic));
+    }
+
+    /// A picture was chosen to recover from.
+    fn recover_picked(&mut self, ctx: &egui::Context, pic: PathBuf) {
+        let unlock = crate::seal::Unlock { password: None, keys: &self.keyring.mine };
+        match dataprint::open_with(&pic, &unlock) {
             Ok(opened) => self.recover_opened(opened),
+            // Encrypted: ask for the password (a key here would have opened it).
+            Err(e) if e == crate::seal::NEEDS_PASSWORD => {
+                self.unlock = Some(secure::UnlockUi { path: pic, password: Default::default(), error: None });
+            }
+            Err(e) if e == crate::seal::NEEDS_KEY => self.say(e, pal().bad),
             Err(e) => match export::load_digitalprint(&pic) {
                 // Not a Dataprint image: a Digitalprint, checked by its hash.
                 Ok(l) if l.hash.is_some() => self.load_check(ctx, pic),
@@ -427,49 +451,47 @@ impl DnaApp {
         }
     }
 
-    fn recover_opened(&mut self, opened: dataprint::Opened) {
+    pub(super) fn recover_opened(&mut self, opened: dataprint::Opened) {
         let rec = match opened.streamed() {
             Err(rec) => rec,
             Ok(set) => {
                 // A set of pictures: pick where it goes, then rebuild it in the background.
-                let (dest, replace) = if set.folder() {
-                    let Some(parent) = rfd::FileDialog::new().set_title(format!("Choose where to put {}", set.name())).pick_folder() else {
-                        return;
-                    };
-                    (unique_path(&parent, set.name()), false)
+                if set.folder() {
+                    let d = rfd::AsyncFileDialog::new().set_title(format!("Choose where to put {}", set.name()));
+                    self.ask_one(dialogs::Ask::Folder, d, move |app, _, parent| {
+                        let dest = unique_path(&parent, set.name());
+                        app.queue.push_back(Task::Restore { set: Arc::new(set), dest, replace: false });
+                    });
                 } else {
-                    let Some(out) = rfd::FileDialog::new().set_title("Save the recovered file").set_file_name(set.name()).save_file() else {
-                        return;
-                    };
-                    // The save dialog already asked before replacing a file.
-                    let replace = out.exists();
-                    (out, replace)
-                };
-                self.queue.push_back(Task::Restore { set: Arc::new(set), dest, replace });
+                    let d = rfd::AsyncFileDialog::new().set_title("Save the recovered file").set_file_name(set.name());
+                    self.ask_one(dialogs::Ask::Save, d, move |app, _, out| {
+                        // The save window already asked before replacing a file.
+                        let replace = out.exists();
+                        app.queue.push_back(Task::Restore { set: Arc::new(set), dest: out, replace });
+                    });
+                }
                 return;
             }
         };
         let from = if rec.scale > 1 { format!(", from a {}× picture", rec.scale) } else { String::new() };
         if rec.folder {
             // A folder or app: rebuild it, with everything inside, in a chosen place.
-            let Some(parent) = rfd::FileDialog::new().set_title(format!("Choose where to put {}", rec.name)).pick_folder() else {
-                return;
-            };
-            let out = unique_path(&parent, &rec.name);
-            match crate::folderpack::restore(&rec.data, &out, false) {
-                Ok(sum) => self.say(
-                    format!("Recovered {} ({}{from}): SHA-256 verified. Rebuilt at {}.", rec.name, sum.describe(), out.display()),
-                    pal().good,
-                ),
-                Err(e) => self.say(format!("Couldn't rebuild the folder: {e}"), pal().bad),
-            }
+            let d = rfd::AsyncFileDialog::new().set_title(format!("Choose where to put {}", rec.name));
+            self.ask_one(dialogs::Ask::Folder, d, move |app, _, parent| {
+                let out = unique_path(&parent, &rec.name);
+                match crate::folderpack::restore(&rec.data, &out, false) {
+                    Ok(sum) => app.say(
+                        format!("Recovered {} ({}{from}): SHA-256 verified. Rebuilt at {}.", rec.name, sum.describe(), out.display()),
+                        pal().good,
+                    ),
+                    Err(e) => app.say(format!("Couldn't rebuild the folder: {e}"), pal().bad),
+                }
+            });
             return;
         }
-        let Some(out) = rfd::FileDialog::new().set_title("Save the recovered file").set_file_name(&rec.name).save_file() else {
-            return;
-        };
-        match std::fs::write(&out, &rec.data) {
-            Ok(()) => self.say(
+        let d = rfd::AsyncFileDialog::new().set_title("Save the recovered file").set_file_name(&rec.name);
+        self.ask_one(dialogs::Ask::Save, d, move |app, _, out| match std::fs::write(&out, &rec.data) {
+            Ok(()) => app.say(
                 format!(
                     "Recovered {} ({}{from}): size and SHA-256 verified. Saved to {}.",
                     rec.name,
@@ -478,8 +500,8 @@ impl DnaApp {
                 ),
                 pal().good,
             ),
-            Err(e) => self.say(format!("Couldn't save the recovered file: {e}"), pal().bad),
-        }
+            Err(e) => app.say(format!("Couldn't save the recovered file: {e}"), pal().bad),
+        });
     }
 
     fn say(&mut self, text: impl Into<String>, color: Color32) {
@@ -620,7 +642,7 @@ impl DnaApp {
                 });
                 (title, Some(idx), Target::NewTab)
             }
-            Task::SaveBig { src, mode, effort, deep, set, visual } => {
+            Task::SaveBig { src, mode, effort, deep, set, visual, seal } => {
                 let name = file_name(&src);
                 let title = format!("Packing all of {name}…");
                 std::thread::spawn(move || {
@@ -629,10 +651,11 @@ impl DnaApp {
                             DeepVisual::Digitalprint(a, style, look) => crate::dataprint_deep::digitalprint_visual(&a, style, look),
                             DeepVisual::Image(art, look) => crate::dataprint_deep::image_visual(art, look),
                         });
-                        crate::dataprint_deep::encode(&src, effort, &out, Some(&p), picture.as_ref()).map(|info| {
+                        let lock = seal.as_ref().map(|s| format!(", encrypted with {}", s.cipher.label())).unwrap_or_default();
+                        crate::dataprint_deep::encode(&src, effort, &out, Some(&p), picture.as_ref(), seal.as_ref()).map(|info| {
                             let pct = info.picture_bytes as f64 / info.original.max(1) as f64 * 100.0;
                             JobOut::Message(format!(
-                                "Saved {}: one Deep Dataprint picture, {} × {} pixels, {} ({pct:.0}% of {}). It holds the whole {}.",
+                                "Saved {}: one Deep Dataprint picture, {} × {} pixels, {} ({pct:.0}% of {}). It holds the whole {}{lock}.",
                                 out.display(),
                                 info.side,
                                 info.side,
@@ -839,15 +862,13 @@ impl DnaApp {
     }
 
     fn open_file(&mut self, for_check: bool) {
-        if let Some(paths) = rfd::FileDialog::new().set_title("Choose files to Digitalprint").pick_files() {
-            self.open_paths(paths, for_check);
-        }
+        let d = rfd::AsyncFileDialog::new().set_title("Choose files to Digitalprint");
+        self.ask(dialogs::Ask::Files, d, move |app, _, paths| app.open_paths(paths, for_check));
     }
 
     fn open_folder(&mut self, for_check: bool) {
-        if let Some(paths) = rfd::FileDialog::new().set_title("Choose a folder or app to Digitalprint").pick_folders() {
-            self.open_paths(paths, for_check);
-        }
+        let d = rfd::AsyncFileDialog::new().set_title("Choose a folder or app to Digitalprint");
+        self.ask(dialogs::Ask::Folders, d, move |app, _, paths| app.open_paths(paths, for_check));
     }
 
     /// The size for `key`, working it out in the background the first time
@@ -885,20 +906,16 @@ impl DnaApp {
         opts.style = e.style;
         let ext = opts.format.ext();
         let default = format!("{}.dna.{ext}", e.analysis.name);
-        if let Some(mut path) = rfd::FileDialog::new()
-            .set_title("Save Digitalprint picture")
-            .set_file_name(&default)
-            .add_filter(opts.format.label(), &[ext])
-            .save_file()
-        {
+        let d = rfd::AsyncFileDialog::new().set_title("Save Digitalprint picture").set_file_name(&default).add_filter(opts.format.label(), &[ext]);
+        self.ask_one(dialogs::Ask::Save, d, move |app, _, mut path| {
             if export::Format::from_path(&path) != Some(opts.format) {
                 let mut name = path.file_name().map(|n| n.to_os_string()).unwrap_or_default();
                 name.push(format!(".{ext}"));
                 path.set_file_name(name);
             }
             // Drawing big pictures takes a while, so it happens in the background.
-            self.queue.push_back(Task::Export { idx: i, path, opts });
-        }
+            app.queue.push_back(Task::Export { idx: i, path, opts });
+        });
     }
 
     fn load_check(&mut self, ctx: &egui::Context, path: PathBuf) {
@@ -1224,6 +1241,7 @@ impl eframe::App for DnaApp {
         }
         self.tab_shortcuts(&ctx);
         self.poll_job(&ctx);
+        self.poll_dialog(&ctx);
         self.drive_check();
         self.start_next(&ctx);
 
@@ -1244,6 +1262,12 @@ impl eframe::App for DnaApp {
         if self.show_about {
             self.about(&ctx);
         }
+        if self.show_keys {
+            self.keys_window(&ctx);
+        }
+        if self.unlock.is_some() {
+            self.unlock_window(&ctx);
+        }
         if self.show_update {
             self.update_window(&ctx);
         }
@@ -1253,6 +1277,12 @@ impl eframe::App for DnaApp {
             self.last_title = title;
         }
         self.screenshot_tick(&ctx);
+        // A file window asked for, or work queued, during this frame starts
+        // on the next one straight away, without waiting for another click
+        // or mouse move.
+        if self.dialog.is_some() || (self.job.is_none() && !self.queue.is_empty()) {
+            ctx.request_repaint();
+        }
     }
 }
 

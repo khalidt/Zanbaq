@@ -570,6 +570,8 @@ pub enum Glyph {
     Recover,
     /// Information.
     About,
+    /// A key (encryption keys).
+    Key,
 }
 
 fn mix_col(a: Color32, b: Color32, t: f32) -> Color32 {
@@ -635,6 +637,18 @@ pub fn draw_glyph(p: &egui::Painter, rect: Rect, g: Glyph, col: Color32) {
             p.circle_filled(Pos2::new(c.x, c.y - r * 0.45), 1.5, col);
             p.line_segment([Pos2::new(c.x, c.y - r * 0.08), Pos2::new(c.x, c.y + r * 0.55)], Stroke::new(1.8, col));
         }
+        Glyph::Key => {
+            let h = rect.height();
+            let c = Pos2::new(rect.left() + h * 0.3, rect.center().y);
+            let st = Stroke::new(1.6, col);
+            p.circle_stroke(c, h * 0.24, st);
+            let x0 = c.x + h * 0.24;
+            let x1 = rect.left() + h * 1.0;
+            p.line_segment([Pos2::new(x0, c.y), Pos2::new(x1, c.y)], st);
+            for x in [x1 - h * 0.02, x1 - h * 0.2] {
+                p.line_segment([Pos2::new(x, c.y), Pos2::new(x, c.y + h * 0.22)], st);
+            }
+        }
         Glyph::Create | Glyph::Recover => {
             let h = rect.height();
             let cy = rect.center().y;
@@ -659,7 +673,7 @@ pub fn draw_glyph(p: &egui::Painter, rect: Rect, g: Glyph, col: Color32) {
 /// Width of a glyph drawn 18 points high.
 fn glyph_width(g: Glyph) -> f32 {
     match g {
-        Glyph::About => 18.0,
+        Glyph::About | Glyph::Key => 18.0,
         Glyph::Create => 18.0 * 0.62 + 12.0 + 18.0 * 0.84,
         Glyph::Recover => 18.0 * 0.84 + 12.0 + 18.0 * 0.62,
     }

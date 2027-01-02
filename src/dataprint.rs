@@ -54,6 +54,10 @@ pub const KEY_KIND: &str = "Zanbaq-Dataprint-Kind";
 pub const KEY_DATAPRINT: &str = "Zanbaq-Dataprint";
 pub const KEY_MODE: &str = "Zanbaq-Dataprint-Mode";
 pub const KEY_SCALE: &str = "Zanbaq-Dataprint-Scale";
+/// Set on an encrypted Dataprint: the cipher it uses.
+pub const KEY_ENCRYPTED: &str = "Zanbaq-Dataprint-Encryption";
+/// The name shown for an encrypted Dataprint (its real name is inside, encrypted).
+pub const SEALED_NAME: &str = "Encrypted Dataprint";
 /// Pictures are squares with sides in steps of this many pixels.
 pub const STEP: usize = 64;
 /// Largest side of an enlarged picture.
@@ -551,6 +555,8 @@ pub struct Encoded {
     pub(crate) packed: Vec<u8>,
     pub(crate) name: String,
     pub(crate) text: Vec<(&'static str, String)>,
+    /// Set when the data inside is encrypted.
+    pub encrypted: Option<crate::seal::Cipher>,
 }
 
 impl Encoded {
@@ -606,8 +612,62 @@ impl Encoded {
             packed: self.packed.clone(),
             name: self.name.clone(),
             text,
+            encrypted: self.encrypted,
         })
     }
+
+    /// The same picture with its data encrypted (laid out again in the same
+    /// look). Its name and hash are no longer written on the outside.
+    pub fn sealed(&self, spec: &crate::seal::Spec) -> Result<Encoded, String> {
+        if self.parts.is_some() {
+            return Err("A picture set can't be encrypted. Save big items as one Deep Dataprint picture to encrypt them.".into());
+        }
+        if self.encrypted.is_some() {
+            return Err("This Dataprint is already encrypted.".into());
+        }
+        let sealed = crate::seal::seal_bytes(&self.packed, spec)?;
+        if sealed.len() > part_cap(self.mode) {
+            return Err(format!("Encrypted, this is too big for one {} picture. Choose a pixel look (such as DNA bases) or a bigger Dataprint.", self.mode.label()));
+        }
+        let (w, stream) = layout(self.mode, &sealed)?;
+        let text = sealed_text(self.mode, spec.cipher, VERSION);
+        let png = write_png(self.mode, w, &stream, sealed.len(), &text, SEALED_NAME);
+        let picture_bytes = png.len() as u64;
+        Ok(Encoded {
+            mode: self.mode,
+            width: w,
+            height: w,
+            stream,
+            png,
+            method: self.method,
+            effort: self.effort,
+            original: self.original,
+            payload: self.payload,
+            sha256: self.sha256,
+            folder: self.folder,
+            picture_bytes,
+            parts: None,
+            preview_of: None,
+            packed: sealed,
+            name: SEALED_NAME.to_string(),
+            text,
+            encrypted: Some(spec.cipher),
+        })
+    }
+}
+
+/// What is written on the outside of an encrypted Dataprint: only what is
+/// needed to read it, nothing about the item inside.
+pub(crate) fn sealed_text(mode: Mode, cipher: crate::seal::Cipher, version: u8) -> Vec<(&'static str, String)> {
+    vec![
+        (KEY_DATAPRINT, version.to_string()),
+        (KEY_MODE, mode.id().to_string()),
+        (KEY_KIND, "encrypted".to_string()),
+        (KEY_ENCRYPTED, cipher.id().to_string()),
+        (crate::export::KEY_CREATED, chrono::Local::now().to_rfc3339()),
+        (crate::export::KEY_VERSION, env!("CARGO_PKG_VERSION").to_string()),
+        ("Software", format!("Zanbaq v{}", env!("CARGO_PKG_VERSION"))),
+    ]
 }
 
 fn xml(s: &str) -> String {
@@ -643,6 +703,10 @@ pub(crate) fn svg_wrap(png: &[u8], width: usize, k: usize, name: &str, mode: Mod
 impl Encoded {
     /// An SVG holding the exact PNG, shown `k` times bigger with sharp pixels.
     pub fn svg_at(&self, k: usize) -> String {
+        if let Some(c) = self.encrypted {
+            let what = format!("Encrypted data ({})", c.label());
+            return svg_wrap(&self.png, self.width, k, SEALED_NAME, self.mode, &what, "encrypted", "", "");
+        }
         let what = match &self.folder {
             Some(sum) => format!("A folder: {}", sum.describe()),
             None => "A file".to_string(),
@@ -960,6 +1024,7 @@ fn encode_bytes(data: Vec<u8>, name: String, folder: Option<crate::folderpack::S
         packed: bytes,
         name,
         text,
+        encrypted: None,
     }))
 }
 
@@ -1098,6 +1163,8 @@ pub struct Recovered {
     pub scale: usize,
     /// `data` is a folder archive (restore it with `folderpack::restore`).
     pub folder: bool,
+    /// Set when the picture was encrypted (and was unlocked).
+    pub encrypted: Option<crate::seal::Cipher>,
 }
 
 const NOT_FILE_DNA: &str = "This picture doesn't hold a file, or it was changed (resized, re-coloured or saved as JPEG).";
@@ -1151,7 +1218,10 @@ impl Streamed {
     pub fn describe(&self) -> String {
         match self {
             Streamed::Set(s) => format!("{} {} pictures", s.count, s.mode.label()),
-            Streamed::Deep(d) => format!("1 Deep Dataprint picture ({0} × {0})", d.side),
+            Streamed::Deep(d) => match d.encrypted {
+                Some(c) => format!("1 Deep Dataprint picture ({0} × {0}), decrypted with {1}", d.side, c.label()),
+                None => format!("1 Deep Dataprint picture ({0} × {0})", d.side),
+            },
         }
     }
 
@@ -1177,16 +1247,36 @@ impl Opened {
 /// Open a Dataprint picture (PNG or SVG): a single picture is read back at
 /// once; a picture from a set finds the rest of its set.
 pub fn open(path: &Path) -> Result<Opened, String> {
+    open_with(path, &crate::seal::Unlock::default())
+}
+
+/// Like `open`, unlocking an encrypted picture with a key or password.
+pub fn open_with(path: &Path, unlock: &crate::seal::Unlock) -> Result<Opened, String> {
     if crate::dataprint_deep::is_deep(path) {
-        return Ok(Opened::Deep(crate::dataprint_deep::DeepFile::open(path)?));
+        return Ok(Opened::Deep(crate::dataprint_deep::DeepFile::open_with(path, unlock)?));
     }
     let png = load_picture(path)?;
     let (stream, mode, scale) = picture_stream(&png)?;
-    if stream[4] == crate::dataparts::PART_VERSION {
+    let (stream, encrypted) = if crate::seal::is_sealed(&stream) {
+        let (plain, c) = crate::seal::open_bytes(&stream, unlock)?;
+        (plain, Some(c))
+    } else {
+        (stream, None)
+    };
+    if encrypted.is_none() && stream[4] == crate::dataparts::PART_VERSION {
         return Ok(Opened::Parts(crate::dataparts::find_set(path, &stream, mode)?));
     }
     let (name, data, method, sha, folder) = read_stream(&stream)?;
-    Ok(Opened::Single(Recovered { name, data, method, mode, sha256: sha, scale, folder }))
+    Ok(Opened::Single(Recovered { name, data, method, mode, sha256: sha, scale, folder, encrypted }))
+}
+
+/// Is this picture an encrypted Dataprint? (Read from its outside, no key needed.)
+#[cfg_attr(not(test), allow(dead_code))]
+pub fn is_encrypted(path: &Path) -> bool {
+    if crate::dataprint_deep::is_deep(path) {
+        return crate::dataprint_deep::is_encrypted(path);
+    }
+    load_picture(path).ok().and_then(|png| picture_stream(&png).ok()).map(|(s, _, _)| crate::seal::is_sealed(&s)).unwrap_or(false)
 }
 
 /// Read a single Dataprint picture back into the exact original file or folder.
@@ -1221,7 +1311,7 @@ fn png_inside_svg(bytes: &[u8]) -> Result<Vec<u8>, String> {
     base64_decode(&text[start..end]).ok_or_else(|| "The picture inside this SVG is damaged.".to_string())
 }
 
-fn base64_decode(s: &str) -> Option<Vec<u8>> {
+pub(crate) fn base64_decode(s: &str) -> Option<Vec<u8>> {
     let val = |c: u8| -> Option<u32> {
         Some(match c {
             b'A'..=b'Z' => c - b'A',
@@ -1314,7 +1404,7 @@ pub(crate) fn picture_stream(bytes: &[u8]) -> Result<(Vec<u8>, Mode, usize), Str
         tried.push(k);
         if !mode.is_art() {
             let first = shrink(bits, w2, 1, &big[..row2], k);
-            if first.len() < 4 || &first[..4] != MAGIC {
+            if first.len() < 4 || (&first[..4] != MAGIC && !crate::seal::is_sealed(&first)) {
                 continue;
             }
         }
@@ -1324,9 +1414,12 @@ pub(crate) fn picture_stream(bytes: &[u8]) -> Result<(Vec<u8>, Mode, usize), Str
                 continue;
             }
             stream = crate::dataart::extract(mode, w2 / k, &stream);
-            if stream.len() < 4 || &stream[..4] != MAGIC {
+            if stream.len() < 4 || (&stream[..4] != MAGIC && !crate::seal::is_sealed(&stream)) {
                 continue;
             }
+        }
+        if crate::seal::is_sealed(&stream) {
+            return Ok((stream, mode, k));
         }
         if stream.len() < 8 || &stream[..4] != MAGIC {
             continue;
@@ -1461,6 +1554,42 @@ mod tests {
         assert_eq!(rec.data, data, "{mode:?} ×{k}");
         assert_eq!(rec.mode, mode);
         assert_eq!(rec.scale, k);
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn encrypted_looks_round_trip() {
+        let dir = std::env::temp_dir().join(format!("zanbaq-test-sealed-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let data: Vec<u8> = (0..40_000u32).flat_map(|i| format!("{i} secret\n").into_bytes()).collect();
+        let src = dir.join("secret.txt");
+        std::fs::write(&src, &data).unwrap();
+        let me = crate::keys::SecretKey::generate("Me");
+        for (mode, cipher) in [(Mode::Bases, crate::seal::Cipher::XChaCha20Poly1305), (Mode::LilyGold, crate::seal::Cipher::Aes256Gcm), (Mode::WaveMesh, crate::seal::Cipher::XChaCha20Poly1305), (Mode::Color, crate::seal::Cipher::Aes256Gcm)] {
+            let enc = encode(&src, mode, Effort::Fast, None).unwrap();
+            let spec = crate::seal::Spec { cipher, password: Some(zeroize::Zeroizing::new("pass phrase".into())), recipients: vec![me.public.clone()] };
+            let sealed = enc.sealed(&spec).unwrap();
+            for k in [1, 2] {
+                let pic = dir.join(format!("{}-{k}.png", mode.id()));
+                std::fs::write(&pic, sealed.png_at(k).unwrap()).unwrap();
+                assert!(is_encrypted(&pic));
+                // Nothing about the file is written outside.
+                let png = std::fs::read(&pic).unwrap();
+                assert!(!png.windows(6).any(|w| w == b"secret"));
+                assert!(matches!(open(&pic), Err(e) if e == crate::seal::NEEDS_PASSWORD));
+                for unlock in [crate::seal::Unlock { password: Some("pass phrase"), keys: &[] }, crate::seal::Unlock { password: None, keys: std::slice::from_ref(&me) }] {
+                    let Opened::Single(rec) = open_with(&pic, &unlock).unwrap() else { panic!("one picture") };
+                    assert_eq!(rec.data, data, "{mode:?}");
+                    assert_eq!(rec.name, "secret.txt");
+                    assert_eq!(rec.encrypted, Some(cipher));
+                }
+                assert!(open_with(&pic, &crate::seal::Unlock { password: Some("nope"), keys: &[] }).is_err());
+            }
+            let svg = dir.join("s.svg");
+            std::fs::write(&svg, sealed.svg_at(2)).unwrap();
+            let Opened::Single(rec) = open_with(&svg, &crate::seal::Unlock { password: Some("pass phrase"), keys: &[] }).unwrap() else { panic!() };
+            assert_eq!(rec.data, data);
+        }
         std::fs::remove_dir_all(&dir).ok();
     }
 
