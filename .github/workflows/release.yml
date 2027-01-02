@@ -21,11 +21,11 @@ jobs:
       matrix:
         include:
           - platform: macos
-            os: macos-14
+            os: macos-latest
           - platform: linux
-            os: ubuntu-22.04
+            os: ubuntu-24.04
           - platform: windows
-            os: windows-2022
+            os: windows-latest
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -104,7 +104,7 @@ jobs:
   release:
     name: Publish
     needs: build
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
